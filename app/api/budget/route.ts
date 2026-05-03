@@ -44,7 +44,7 @@ export async function GET(req: Request) {
     // Budgets
     let budgets = await prisma.budget.findMany({ where: { tripId: trip.id } });
 
-    if (budgets.length === 0) {
+    if (budgets.length === 0 && !trip.hasCompletedBudgetSetup) {
       await prisma.budget.createMany({
         data: defaultCategories.map((cat) => ({
           tripId: trip.id,
@@ -139,6 +139,11 @@ export async function POST(req: Request) {
         percentage: b.budget ? ((b.spent || 0) / b.budget) * 100 : 0,
         type: b.type ?? "mixed", // ✅ aquí también
       })),
+    });
+
+    await prisma.trip.update({
+      where: { id: trip.id },
+      data: { hasCompletedBudgetSetup: true },
     });
 
     return NextResponse.json({ success: true });

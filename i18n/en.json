@@ -9,6 +9,313 @@
     "buttontitle": "Ready to travel without money stress?",
     "cta": "Create your trip"
   },
+  "landing": {
+    "hero": {
+      "eyebrow": "Smart travel budgeting",
+      "title": "Travel without losing control of your money.",
+      "description": "Tripilot turns budgets, bookings, and daily spend into a clear forecast before the trip drifts off track.",
+      "simulateCta": "Simulate budget",
+      "createCta": "Create trip"
+    },
+    "cards": {
+      "realisticBudget": {
+        "title": "AI budget estimate",
+        "text": "Tripilot AI separates flights, accommodation, daily spend, and safety margin so you can see if the trip fits before booking."
+      },
+      "visibleRisk": {
+        "title": "Visible risk",
+        "text": "The estimate changes by origin, destination, days, and travelers, then shows if you are controlled, tight, or at risk."
+      },
+      "ai": {
+        "title": "AI-ready API",
+        "text": "AI can explain deviations, suggest adjustments, and turn travel notes into categories so the budget becomes actionable."
+      }
+    },
+    "ux": {
+      "eyebrow": "UX proposal",
+      "title": "Simulate first, create the trip after.",
+      "points": [
+        "Fast input: origin, destination, days, travelers, and budget.",
+        "Instant AI result: forecast total, flights, margin, and risk.",
+        "Expanded form: room-based accommodation, long-trip transport, meals, extras, and safety margin.",
+        "Price distribution chart to see where the cost is concentrated.",
+        "Natural CTA: save the simulation by creating the first trip."
+      ]
+    },
+    "simulator": {
+      "eyebrow": "Simulator",
+      "title": "Tripilot Estimate",
+      "openDetails": "Simulate and open details",
+      "hideDetails": "Hide details",
+      "saveTrip": "Save this trip",
+      "savingTrip": "Saving trip...",
+      "saved": "Trip saved. Opening dashboard...",
+      "loginToSave": "Log in or sign up to save this trip.",
+      "saveError": "Could not save the simulation. Please try again.",
+      "formulaTitle": "Formula",
+      "formulaText": "Forecast total = flights + accommodation per night x nights x rooms + intercity transport + activities + insurance + daily spend per traveler x travelers x days + safety margin.",
+      "roomsNote": "This trip estimates {{rooms}} room(s) and {{nights}} night(s). Accommodation increases when the number of travelers requires more rooms.",
+      "routeNote": "Tripilot AI adjusts flights and base costs by origin, destination, duration, and travelers. You can edit any number to refine the simulation.",
+      "adjustmentPrefix": "Suggested adjustment: reduce",
+      "adjustmentSuffix": "per traveler per day to fit the budget.",
+      "distributionTitle": "Price distribution",
+      "distribution": {
+        "flights": "Flights",
+        "accommodation": "Accommodation",
+        "daily": "Daily spend",
+        "transport": "Transport",
+        "activities": "Activities",
+        "insurance": "Insurance",
+        "buffer": "Margin"
+      },
+      "risk": {
+        "controlled": "Controlled",
+        "tight": "Tight",
+        "risk": "Risk"
+      },
+      "metrics": {
+        "projected": "Forecast",
+        "margin": "Margin",
+        "over": "Over",
+        "flight": "Flights"
+      },
+      "fields": {
+        "origin": "Origin",
+        "destination": "Destination",
+        "travelers": "Travelers",
+        "days": "Days",
+        "budget": "Total budget",
+        "flights": "Estimated flights",
+        "accommodationPerNight": "Accommodation per room/night",
+        "transport": "Intercity transport (long trips)",
+        "activities": "Activities and tours",
+        "insurance": "Insurance and documents",
+        "mealsPerDay": "Daily meals per traveler",
+        "localTransportPerDay": "Daily local transport per traveler",
+        "extrasPerDay": "Daily extras per traveler",
+        "bufferPercent": "Safety margin"
+      },
+      "cities": {
+        "madrid": "Madrid",
+        "barcelona": "Barcelona",
+        "london": "London",
+        "paris": "Paris",
+        "newYork": "New York",
+        "tokyo": "Tokyo",
+        "bangkok": "Bangkok",
+        "mexicoCity": "Mexico City"
+      }
+    }
+  },
+  "auth": {
+    "eyebrow": "Tripilot access",
+    "title": "Sign in and keep your trips under control.",
+    "subtitle": "Create trips, review budgets, and recover your account without friction.",
+    "loginTitle": "Sign in to continue",
+    "registerTitle": "Create your account",
+    "recoverTitle": "Recover your password",
+    "email": "Email",
+    "emailPlaceholder": "you@email.com",
+    "password": "Password",
+    "passwordPlaceholder": "Your password",
+    "confirmPassword": "Confirm password",
+    "confirmPasswordPlaceholder": "Repeat your password",
+    "processing": "Processing...",
+    "loginButton": "Log in",
+    "registerButton": "Create account",
+    "recoverButton": "Send recovery link",
+    "noAccount": "No account yet?",
+    "signUpLink": "Sign up",
+    "forgotPassword": "Forgot your password?",
+    "recoverLink": "Recover it",
+    "hasAccount": "Already have an account?",
+    "loginLink": "Log in",
+    "rememberedPassword": "Remembered it?",
+    "backToLogin": "Back to login",
+    "messages": {
+      "emailRequired": "Enter your email.",
+      "passwordMin": "Password must be at least 6 characters.",
+      "passwordMismatch": "Passwords do not match.",
+      "registerFailed": "Could not create the account.",
+      "invalidCredentials": "Invalid email or password.",
+      "loginSuccess": "Login successful. Redirecting...",
+      "recoverFailed": "Could not send the recovery email.",
+      "recoverSent": "We sent a recovery link to {{email}}.",
+      "genericError": "Something went wrong. Please try again."
+    }
+  },
+  "resetPassword": {
+    "title": "Reset password",
+    "subtitle": "Choose a strong new password to secure your Tripilot account.",
+    "newPassword": "New password",
+    "placeholder": "Enter the new password",
+    "button": "Update password",
+    "processing": "Processing...",
+    "success": "Password updated. Sending you to login...",
+    "error": "Could not update the password.",
+    "serverError": "Server error. Please try again later.",
+    "passwordMin": "Password must be at least 6 characters.",
+    "invalidTitle": "Invalid link",
+    "invalidText": "The recovery link is invalid or expired. Request a new one from login.",
+    "loading": "Loading...",
+    "formTitle": "New password",
+    "securityNote": "Use a unique password you can remember. Tripilot will never ask you to share it outside this screen."
+  },
+  "profilePage": {
+    "title": "Profile",
+    "intro": "Manage your account, security, and subscription from one place.",
+    "profile": "Profile",
+    "loading": "Loading profile...",
+    "needLogin": "You need to be logged in to view your profile.",
+    "goLogin": "Go to login",
+    "backDashboard": "Back to dashboard",
+    "email": "Email",
+    "name": "Name",
+    "namePlaceholder": "Your name",
+    "newPassword": "New password",
+    "passwordPlaceholder": "New password",
+    "confirmPassword": "Confirm password",
+    "confirmPasswordPlaceholder": "Repeat password",
+    "personalDetails": "Personal details",
+    "personalDetailsHint": "Update your name and password whenever you need.",
+    "saveChanges": "Save changes",
+    "saving": "Saving...",
+    "logout": "Logout",
+    "accountStatus": "Status",
+    "subscription": "Subscription",
+    "subscriptionHint": "Review your active plan and billing.",
+    "currentPlan": "Current plan",
+    "standardPlan": "Standard plan",
+    "premiumActive": "Premium active",
+    "upgrade": "Upgrade to Premium",
+    "manageSubscription": "Manage subscription",
+    "passwordMismatch": "Passwords do not match.",
+    "profileUpdated": "Profile updated",
+    "profileError": "Could not update the profile",
+    "serverError": "Server error",
+    "subscriptionFailed": "Subscription failed",
+    "noCheckoutUrl": "No checkout URL returned",
+    "portalFailed": "Failed to open billing portal",
+    "noPortalUrl": "No portal URL returned"
+  },
+  "dashboardPage": {
+    "intro": "Every trip lives here: what is happening now, what is next, and what you already completed.",
+    "createTrip": "Create trip",
+    "currentTrips": "Current trips",
+    "upcomingTrips": "Upcoming trips",
+    "pastTrips": "Past trips",
+    "allTripsMap": "Destinations map",
+    "noCurrentTrips": "You do not have active trips right now.",
+    "noUpcomingTrips": "You do not have upcoming trips.",
+    "noPastTrips": "You do not have past trips yet.",
+    "loadingTrips": "Loading trips...",
+    "empty": "You have not created any trips yet.",
+    "daysLeft": "days left",
+    "startsIn": "starts in",
+    "daysAgo": "ended",
+    "days": "days",
+    "travelers": "travelers",
+    "duration": "duration",
+    "todayLabel": "Today",
+    "weatherUnavailable": "Weather not available",
+    "deleteTrip": "Delete trip",
+    "deleteConfirm": "Are you sure you want to delete this trip?",
+    "createTitle": "Create a new trip",
+    "destination": "Destination",
+    "destinationPlaceholder": "Rome, Italy",
+    "travelersLabel": "Number of travelers",
+    "startDate": "Start date",
+    "endDate": "End date",
+    "latitude": "Latitude (optional)",
+    "longitude": "Longitude (optional)",
+    "creating": "Creating...",
+    "requiredDates": "Start and end dates are required.",
+    "invalidDates": "End date cannot be earlier than the start date.",
+    "createError": "Error creating trip",
+    "networkError": "Network error creating trip",
+    "viewTrip": "Open trip",
+    "importantNow": "What matters now",
+    "currentTrip": "Current trip",
+    "reviewBudget": "Review budget",
+    "addExpense": "Add expense",
+    "weatherNow": "Weather now",
+    "nextStepBudget": "Review the budget and log recent spending.",
+    "nextStepReservations": "Check bookings and key dates.",
+    "mapHint": "Add coordinates when creating a trip to show it on the map.",
+    "cancel": "Cancel",
+    "tripCreated": "Trip created",
+    "tripDeleted": "Trip deleted",
+    "deleteError": "The trip could not be deleted",
+    "emptyTitle": "Your first trip starts here",
+    "profileFallback": "Your profile",
+    "openProfile": "Open profile",
+    "filterAll": "All",
+    "filterCurrent": "Current",
+    "filterUpcoming": "Upcoming",
+    "filterPast": "Past",
+    "filterRisk": "At risk",
+    "allTrips": "All trips",
+    "riskTrips": "Budget at risk",
+    "noRiskTrips": "You do not have trips with budget at risk.",
+    "pendingReservations": "pending bookings",
+    "budgetPulse": "Budget pulse",
+    "overBudget": "Over budget",
+    "left": "left",
+    "timelineTitle": "Current trip timeline",
+    "timelineBudget": "Budget",
+    "timelineReservations": "Pending bookings",
+    "timelineExpenses": "Latest expenses",
+    "timelineLoading": "Calculating trip data...",
+    "spentOf": "of",
+    "noPendingReservations": "No pending bookings",
+    "noRecentExpenses": "No recent expenses"
+  },
+  "privacyPage": {
+    "title": "Privacy Policy",
+    "intro": "Your privacy matters to us. Tripilot is designed with respect for your personal data and transparency in how it is used.",
+    "sections": [
+      {
+        "title": "1. Information We Collect",
+        "text": "We only collect the information necessary to provide and improve Tripilot, such as your login email and data related to your trips, budgets, and checklists."
+      },
+      {
+        "title": "2. How We Use It",
+        "text": "Your data is used solely to improve your planning experience. We never sell your personal data."
+      },
+      {
+        "title": "3. Data Security",
+        "text": "We use modern security measures to protect your information. No system is completely invulnerable, so please use unique passwords."
+      },
+      {
+        "title": "4. Your Rights",
+        "text": "You can request account or data deletion by contacting us from the contact page."
+      }
+    ],
+    "updated": "Last updated: November 2025"
+  },
+  "termsPage": {
+    "title": "Terms & Conditions",
+    "intro": "Welcome to Tripilot. By accessing or using the platform, you agree to these terms. Please read them before using the app or website.",
+    "sections": [
+      {
+        "title": "1. Use of Service",
+        "text": "Tripilot provides travel planning and budgeting tools for personal use. You agree not to misuse or attempt to disrupt the service."
+      },
+      {
+        "title": "2. Accounts & Security",
+        "text": "You are responsible for maintaining the confidentiality of your account credentials. We cannot be held liable for unauthorized access caused by weak or shared passwords."
+      },
+      {
+        "title": "3. Liability",
+        "text": "Tripilot is provided as is. While we strive for accuracy, we do not guarantee that all information, calculations, or trip data are error-free."
+      },
+      {
+        "title": "4. Changes",
+        "text": "We may update these terms. Continued use of Tripilot after changes constitutes acceptance of the new version."
+      }
+    ],
+    "updated": "Last updated: November 2025"
+  },
   "why": {
     "title": "Most trips don’t fail on planning. They fail on money.",
     "cards": {
@@ -38,8 +345,8 @@
         "desc": "Define how much you plan to spend for each category before you travel."
       },
       "two": {
-        "title": "2. Log expenses",
-        "desc": "Track your spending in seconds as you travel, no spreadsheets required."
+        "title": "2. Log reservations and expenses",
+        "desc": "Include all your reservations and spendings in seconds as you travel, no spreadsheets required."
       },
       "three": {
         "title": "3. Stay on track",
@@ -73,6 +380,7 @@
   "checklist": "Checklist",
   "expenses": "Expenses",
   "profile": "Profile",
+  "more": "More",
   "logout": "Logout",
   "about": "About",
   "aboutUs": "About Us",
@@ -122,7 +430,7 @@
     "addCity": "+ Add City"
   },
   "contactpage": {
-    "title": "📬 Contact Us",
+    "title": "Contact Us",
     "intro": "We’d love to hear from you! Whether you have a question, feedback, or partnership idea, we’re always happy to connect with fellow travelers and creators.",
     "name": "Your Name",
     "email": "Email",
@@ -145,7 +453,7 @@
     "others": "Others"
   },
   "budgetpage": {
-    "title": "💰 Budget Planning",
+    "title": "Budget Planning",
     "intro": "Travel freely by planning wisely. Set your budget for each category and let Tripilot help you stay on track every step of the journey.",
     "loading": "Loading trip information...",
     "totalBudget": "Total Budget",
@@ -164,7 +472,39 @@
     "savedError": "❌ Error saving budget",
     "serverError": "❌ Network or server error",
     "cannotDelete": "⚠️ This category cannot be deleted because it already has expenses.",
-    "confirmDelete": "Are you sure you want to delete"
+    "confirmDelete": "Are you sure you want to delete",
+    "all": "All",
+    "addCategoryTitle": "Add category",
+    "categoryName": "Category name",
+    "categoryNamePlaceholder": "e.g. Flights",
+    "categoryType": "Category type",
+    "fixedCost": "Fixed cost",
+    "variableCost": "Variable cost",
+    "mixedCost": "Mixed cost",
+    "fixedOption": "Fixed - known cost, will not change",
+    "variableOption": "Variable - depends on daily spending",
+    "mixedOption": "Mixed - fixed + variable",
+      "dailyAllowance": "You can spend up to {{amount}} per day",
+      "forecastCard": {
+        "title": "Budget Forecast",
+        "totalForecast": "Forecast total",
+        "budget": "Budget",
+        "remaining": "Remaining",
+        "over": "Over budget",
+        "onTrack": "You are on track with your budget.",
+        "overMessage": "You are expected to exceed your budget by {{amount}}.",
+        "emptyTip": "Add budgets, reservations, and real expenses to get useful forecast alerts.",
+        "lockedTitle": "Budget alerts are locked",
+        "unlockTrip": "Unlock alerts for this trip",
+        "goPremium": "Go Premium",
+        "alertsTitle": "Budget alerts",
+        "noAlertsTitle": "No critical alerts",
+        "noAlertsDescription": "Reservations, fixed costs, and daily spending pace fit inside the current budget."
+      },
+      "deleteCategoryTitle": "Delete category",
+    "deleteCategory": "Delete",
+    "categoryDeleted": "Category deleted",
+    "empty": "No categories match this filter."
   },
 
   "checklistpage": {
@@ -187,11 +527,14 @@
     "notesPlaceholder": "Notes",
     "taskPlaceholder": "Task",
     "add": "Add",
-    "taskRequired": "Please enter a task name."
+    "taskRequired": "Please enter a task name.",
+    "all": "All",
+    "saveChanges": "Save changes",
+    "saving": "Saving..."
   },
   
   "expensespage": {
-    "title": "💳 Expenses Log",
+    "title": "Expenses Log",
     "intro": "Your journey, your numbers. Log your daily expenses and see how they align with your planned budget — because enjoying the trip also means understanding it.",
     "all": "All",
     "noDescription": "No description",
@@ -204,7 +547,46 @@
     "doNotSplit": "Do not split this expense",
     "saveChanges": "Save Changes",
     "addExpense": "Add Expense",
-    "saving": "Saving..."
+    "saving": "Saving...",
+    "description": "Description",
+    "amount": "Amount",
+    "expenseDate": "Expense date",
+    "paidBy": "Paid by",
+    "split": "Split",
+    "saveExpenses": "Save expenses",
+    "individual": "No (individual)",
+    "splitYes": "Yes ({{travelers}} travelers)",
+    "deleteExpenseTitle": "Delete expense",
+    "deleteExpense": "Delete",
+    "tooManyPayers": "There are more unique payers than travelers ({{travelers}}).",
+    "empty": "There are no expenses for this filter yet."
+  },
+  "reservationspage": {
+    "title": "Reservations Tracker",
+    "intro": "Log flights, accommodation, transport, and activities so you never miss an important date or payment.",
+    "all": "All",
+    "addReservation": "Add reservation",
+    "editReservation": "Edit reservation",
+    "saveReservations": "Save reservations",
+    "saving": "Saving...",
+    "saved": "Reservations saved",
+    "serverError": "Server error",
+    "deleteConfirm": "Are you sure you want to delete this reservation?",
+    "deleteError": "Error deleting reservation",
+    "descriptionRequired": "Description is required",
+    "description": "Description",
+    "amount": "Amount",
+    "bookingDate": "Booking date",
+    "startDate": "Start date",
+    "endDate": "End date",
+    "from": "From",
+    "to": "To",
+    "addExpense": "Add expense",
+    "expenseAdded": "Expense added",
+    "expenseError": "Error adding expense",
+    "deleteTitle": "Delete reservation",
+    "deleteReservation": "Delete",
+    "empty": "There are no reservations for this filter yet."
   },
     "tripmainpage": {
     "mainOverview": "Main Overview",
@@ -229,6 +611,19 @@
     "expensesLog": "Expense Log",
     "tripItinerary": "Trip Itinerary",
     "travelChecklist": "Travel Checklist",
+    "budgetSetupEyebrow": "First setup",
+    "budgetSetupTitle": "Complete the initial budget",
+    "budgetSetupIntro": "Enter a manual estimate for each category. Later, Tripilot AI can suggest these amounts automatically.",
+    "budgetSetupTipsTitle": "Before you start",
+    "budgetSetupTipAllTravelers": "Budgets are for the whole trip and all travelers, not per person.",
+    "budgetSetupTipReservations": "Add reservations later and mark them with the tick when they are paid so Tripilot includes them as real expenses.",
+    "budgetSetupTipExpenses": "Include every cost related to the trip, even if it was paid before departure.",
+    "budgetSetupTipCategories": "Only categories with an amount will be created now. You can add more categories later if the trip needs them.",
+    "budgetSetupMain": "Main categories",
+    "budgetSetupExtra": "Optional categories",
+    "budgetSetupTotal": "Estimated total",
+    "budgetSetupSave": "Save initial budget",
+    "budgetSetupSaving": "Saving budget...",
     "addCity": "+ Add City",
     "mainWeather": "Main Destination Weather",
     "noCoordinates": "No coordinates found for this trip.",

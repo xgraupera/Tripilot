@@ -14,6 +14,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { confirmAction, showToast } from "@/components/ui/feedback";
 
 interface ItineraryItem {
   id?: number;
@@ -121,11 +122,18 @@ const openEditDayModal = (day: ItineraryItem) => {
   // 🗑️ Eliminar día
 
 
-const deleteDay = (index: number) => {
-    if (window.confirm("Are you sure you want to delete this expense?")) {
-      const updated = days.filter((_, i) => i !== index).map((d, i) => ({ ...d, day: i + 1 }));
+const deleteDay = async (index: number) => {
+    const confirmed = await confirmAction({
+      title: "Delete day",
+      description: "Are you sure you want to delete this day?",
+      confirmLabel: "Delete",
+      cancelLabel: "Cancel",
+      variant: "danger",
+    });
+    if (!confirmed) return;
+
+    const updated = days.filter((_, i) => i !== index).map((d, i) => ({ ...d, day: i + 1 }));
     setDays(updated);
-    }
   };
 
   const formatDate = (dateStr: string) => {
@@ -156,11 +164,11 @@ const deleteDay = (index: number) => {
         body: JSON.stringify({ tripId, itinerary: cleaned }),
       });
 
-      if (res.ok) alert("✅ Itinerary saved!");
-      else alert("❌ Error saving itinerary.");
+      if (res.ok) showToast({ title: "Itinerary saved", variant: "success" });
+      else showToast({ title: "Error saving itinerary", variant: "error" });
     } catch (err) {
       console.error(err);
-      alert("❌ Server error");
+      showToast({ title: "Server error", variant: "error" });
     } finally {
       setSaving(false);
     }
@@ -241,7 +249,7 @@ const deleteDay = (index: number) => {
                                 </p>
                                 <Button
           onClick={() => openEditDayModal(d)}
-          className="w-full bg-[#001e42] text-white hover:bg-[#DCC9A3] transition"
+          className="w-full bg-[#000000] text-white hover:bg-[#e5e5e5] transition"
         >
           Edit Day
         </Button>
@@ -254,8 +262,8 @@ const deleteDay = (index: number) => {
 
         {/* Botones */}
         <div className="mt-6 flex flex-col gap-4">
-          <button onClick={addDay} className="w-full bg-[#001e42] text-white py-2 rounded-lg hover:bg-[#DCC9A3] transition">+ Add Day</button>
-          <button onClick={saveItinerary} disabled={saving} className="w-full bg-[#001e42] text-white py-2 rounded-lg hover:bg-[#DCC9A3] transition">
+          <button onClick={addDay} className="w-full bg-[#000000] text-white py-2 rounded-lg hover:bg-[#e5e5e5] transition">+ Add Day</button>
+          <button onClick={saveItinerary} disabled={saving} className="w-full bg-[#000000] text-white py-2 rounded-lg hover:bg-[#e5e5e5] transition">
             {saving ? "Saving..." : "Save Itinerary"}
           </button>
         </div>
@@ -311,7 +319,7 @@ const deleteDay = (index: number) => {
           );
           setShowEditModal(false);
         }}
-        className="w-2/3 bg-[#001e42] text-white font-medium hover:bg-[#DCC9A3] hover:text-[#001e42] transition rounded-xl py-2"
+        className="w-2/3 bg-[#000000] text-white font-medium hover:bg-[#e5e5e5] hover:text-[#000000] transition rounded-xl py-2"
       >
         Save Changes
       </Button>

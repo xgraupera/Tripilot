@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, usePathname, useParams } from "next/navigation";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import en from "@/i18n/en.json";
 import es from "@/i18n/es.json";
 
@@ -67,7 +68,7 @@ export default function FooterBar({ tripId }: FooterBarProps) {
   { href: `/dashboard/trip/${id}/checklist`, label: t.checklist },
 */}
   return (
-    <footer className="bg-[#001e42] text-white py-10 px-6 mt-12">
+    <footer className="bg-black text-white py-10 px-6 mt-12">
       <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-10">
         {/* Branding */}
         <div>
@@ -81,7 +82,7 @@ export default function FooterBar({ tripId }: FooterBarProps) {
   <select
     value={currentLocale}
     onChange={(e) => changeLanguage(e.target.value as "en" | "es")}
-    className="bg-[#001e42] border border-gray-600 text-sm text-white rounded px-2 py-1 w-full max-w-[150px]"
+    className="bg-black border border-zinc-600 text-sm text-white rounded px-2 py-1 w-full max-w-[150px]"
   >
     <option value="en">English</option>
     <option value="es">Español</option>
@@ -116,10 +117,14 @@ export default function FooterBar({ tripId }: FooterBarProps) {
                     onClick={() =>
                       setOpenTripId(openTripId === trip.id ? null : trip.id)
                     }
-                    className="w-full text-left font-medium flex justify-between"
+                    className="flex w-full items-center justify-between gap-2 text-left font-medium"
                   >
                     {trip.name}
-                    <span>{openTripId === trip.id ? "▲" : "▼"}</span>
+                    {openTripId === trip.id ? (
+                      <ChevronUp className="h-4 w-4" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4" />
+                    )}
                   </button>
 
                   {openTripId === trip.id && (
@@ -128,7 +133,7 @@ export default function FooterBar({ tripId }: FooterBarProps) {
                         <li key={link.href}>
                           <Link
                             href={withLocale(link.href)}
-                            className={pathname === withLocale(link.href) ? "text-[#DCC9A3]" : ""}
+                            className={pathname === withLocale(link.href) ? "text-white underline" : "text-gray-300 hover:text-white"}
                           >
                             {link.label}
                           </Link>
@@ -145,7 +150,7 @@ export default function FooterBar({ tripId }: FooterBarProps) {
 
       {/* Bottom bar */}
       <div className="mt-8 border-t border-gray-700 pt-4 text-center text-sm text-gray-400">
-        <p>Version 1.3</p>
+        <p>Version 2.0</p>
         © {new Date().getFullYear()} Tripilot Ltd
       </div>
 

@@ -7,13 +7,19 @@ import nodemailer from "nodemailer";
 export async function POST(req: Request) {
   try {
     const { email, locale } = await req.json();
+    const normalizedEmail =
+      typeof email === "string" ? email.trim().toLowerCase() : "";
 
-    if (!email) {
+    if (!normalizedEmail) {
       return NextResponse.json({ error: "Email is required" }, { status: 400 });
     }
 
-    // ⚙️ Create a password reset link (here we just mock one)
-    const resetLink = `${process.env.NEXTAUTH_URL}/${locale}/reset-password?email=${encodeURIComponent(email)}`;
+    const appUrl =
+      process.env.NEXTAUTH_URL ||
+      process.env.NEXT_PUBLIC_APP_URL ||
+      new URL(req.url).origin;
+    const safeLocale = locale === "es" ? "es" : "en";
+    const resetLink = `${appUrl}/${safeLocale}/reset-password?email=${encodeURIComponent(normalizedEmail)}`;
 
     // 📨 Transporter
     const transporter = nodemailer.createTransport({
@@ -26,7 +32,7 @@ export async function POST(req: Request) {
 
     await transporter.sendMail({
       from: process.env.EMAIL_FROM,
-      to: email,
+      to: normalizedEmail,
       subject: "🔑 Password Reset - Tripilot",
       html: `
         <h2>Password Reset</h2>

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { SessionProvider } from "next-auth/react";
 import { useEffect, useState } from "react";
@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { confirmAction, showToast } from "@/components/ui/feedback";
 
 interface ChecklistItem {
   id?: number;
@@ -28,7 +29,7 @@ export default function ChecklistPage() {
   const params = useParams();
   const tripIdParam = params?.tripId;
   const tripId = Array.isArray(tripIdParam) ? tripIdParam[0] : tripIdParam;
-const locale = params?.locale || "en"; // 🔹 fallback
+const locale = params?.locale || "en"; // ðŸ”¹ fallback
 
   const [rows, setRows] = useState<ChecklistItem[]>([]);
   const [budgetCategories, setBudgetCategories] = useState<string[]>([]);
@@ -45,7 +46,7 @@ const locale = params?.locale || "en"; // 🔹 fallback
     done: false,
   });
 
-  // 🟢 Cargar categorías desde Budget
+  // ðŸŸ¢ Cargar categorÃ­as desde Budget
   useEffect(() => {
     async function fetchBudgetCategories() {
       try {
@@ -63,14 +64,14 @@ setBudgetCategories(cats);
     fetchBudgetCategories();
   }, [tripId]);
 
-  // 🟢 Cargar checklist
+  // ðŸŸ¢ Cargar checklist
   useEffect(() => {
     async function fetchChecklist() {
       try {
         const res = await fetch(`/api/checklist?tripId=${tripId}`);
         const data = await res.json();
 
-        // Ajustar categorías a las del Budget
+        // Ajustar categorÃ­as a las del Budget
         const adjusted = data.map((item: any) => {
           const matchCat =
             budgetCategories.find(
@@ -91,7 +92,7 @@ setBudgetCategories(cats);
     if (budgetCategories.length > 0) fetchChecklist();
   }, [tripId, budgetCategories]);
 
-  // 🔹 Filtrar por categoría (solo las que tengan items)
+  // ðŸ”¹ Filtrar por categorÃ­a (solo las que tengan items)
   const filteredCategories = Array.from(
     new Set(rows.map((r) => r.category).filter(Boolean))
   ).filter((cat) =>
@@ -103,7 +104,7 @@ setBudgetCategories(cats);
       ? rows
       : rows.filter((r) => r.category === categoryFilter);
 
-  // 🟠 Guardar checklist
+  // ðŸŸ  Guardar checklist
   const saveChecklist = async () => {
     setSaving(true);
     try {
@@ -112,16 +113,16 @@ setBudgetCategories(cats);
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ tripId: Number(tripId), checklist: rows }),
       });
-      if (res.ok) alert("✅ Checklist saved!");
-      else alert("❌ Error saving checklist.");
+      if (res.ok) showToast({ title: "Checklist saved", variant: "success" });
+      else showToast({ title: "Error saving checklist", variant: "error" });
     } catch {
-      alert("❌ Network or server error");
+      showToast({ title: "Network or server error", variant: "error" });
     } finally {
       setSaving(false);
     }
   };
 
-  // 🟡 Añadir item
+  // ðŸŸ¡ AÃ±adir item
   const addRow = () => {
     const firstCategory = budgetCategories[0] || "Others";
     setRows((prev) => [
@@ -136,7 +137,7 @@ setBudgetCategories(cats);
     ]);
   };
 
-  // 🟣 Actualizar item editado
+  // ðŸŸ£ Actualizar item editado
    const handleEditSave = () => {
     if (!editItem) return;
     setRows((prev) =>
@@ -148,8 +149,14 @@ setBudgetCategories(cats);
     );
     setShowEditModal(false);
   };
-    const deleteItem = (index: number) => {
-    const confirmDelete = window.confirm("Are you sure you want to delete this item?");
+    const deleteItem = async (index: number) => {
+    const confirmDelete = await confirmAction({
+      title: "Delete item",
+      description: "Are you sure you want to delete this item?",
+      confirmLabel: "Delete",
+      cancelLabel: "Cancel",
+      variant: "danger",
+    });
     if (!confirmDelete) return;
 
     setRows((prev) => prev.filter((_, i) => i !== index));
@@ -160,8 +167,8 @@ setBudgetCategories(cats);
   
       <><SessionProvider>
         <NavBar tripId={tripId} />
-        <main className="p-8 text-center bg-gray-50  pt-20">
-          <p className="text-lg text-gray-600">Loading trip information...</p>
+       <main className="min-h-screen bg-zinc-50 px-6 pt-28 text-center">
+          <p className="mx-auto max-w-md rounded-2xl border border-zinc-200 bg-white p-6 text-zinc-600 shadow-sm">Loading trip information...</p>
         </main>
         </SessionProvider>
       </>
@@ -172,12 +179,12 @@ setBudgetCategories(cats);
     <SessionProvider>
       <NavBar tripId={tripId} />
       <main className="p-8 space-y-10 bg-gray-50 pt-20">
-        <h1 className="text-3xl font-bold text-center">🧾 Travel Checklist</h1>
+        <h1 className="text-3xl font-bold text-center">ðŸ§¾ Travel Checklist</h1>
         <p className="text-center text-gray-700 text-lg max-w-2xl mx-auto mt-4 mb-8 leading-relaxed">
-           Don’t leave anything behind. Create your packing list, check off what’s ready, and travel knowing you have everything you need.
+           Donâ€™t leave anything behind. Create your packing list, check off whatâ€™s ready, and travel knowing you have everything you need.
         </p>
 
-        {/* Filtro por categoría */}
+        {/* Filtro por categorÃ­a */}
         <div className="flex flex-wrap gap-3 justify-center mb-6">
           {["All", ...filteredCategories].map((cat) => (
             <button
@@ -185,7 +192,7 @@ setBudgetCategories(cats);
               onClick={() => setCategoryFilter(cat)}
               className={`px-4 py-2 rounded-full border text-sm transition ${
                 categoryFilter === cat
-                  ? "bg-[#001e42] text-white border-[#001e42]"
+                  ? "bg-[#000000] text-white border-[#000000]"
                   : "bg-white border-gray-300 text-gray-600 hover:bg-gray-100"
               }`}
             >
@@ -194,11 +201,11 @@ setBudgetCategories(cats);
           ))}
         </div>
 
-        {/* Botón para añadir item */}
+        {/* BotÃ³n para aÃ±adir item */}
         <div className="flex justify-center mt-4">
   <Button
     onClick={() => setShowAddModal(true)}
-    className="bg-[#001e42] text-white hover:bg-[#DCC9A3]"
+    className="bg-[#000000] text-white hover:bg-[#e5e5e5]"
   >
     <Plus className="mr-2 h-4 w-4" /> Add Item
   </Button>
@@ -211,7 +218,7 @@ setBudgetCategories(cats);
             if (items.length === 0) return null;
             return (
               <div key={cat} className="space-y-3">
-                <h2 className="text-xl font-semibold mb-3 text-[#001e42]">{cat}</h2>
+                <h2 className="text-xl font-semibold mb-3 text-[#000000]">{cat}</h2>
                 {items.map((item, idx) => {
                   const globalIndex = rows.findIndex((r) => r === item);
                   return (
@@ -232,7 +239,7 @@ setBudgetCategories(cats);
                               )
                             )
                           }
-                          className="w-5 h-5 accent-[#025fd1]"
+                          className="w-5 h-5 accent-[#000000]"
                         />
                         <div className="flex flex-col gap-1">
                           <p className="font-bold text-lg">
@@ -246,7 +253,7 @@ setBudgetCategories(cats);
                     className="absolute top-3 right-3.5 text-red-500 hover:text-red-700 transition opacity-80 group-hover:opacity-100"
                     title="Delete Item"
                   >
-                    ✕
+                    âœ•
                   </button>
                   <div
   className={`absolute top-3.5 right-10 transition-all duration-300 ${
@@ -284,7 +291,7 @@ setBudgetCategories(cats);
                               setEditItem(item);
                               setShowEditModal(true);
                             }}
-                           className="w-full bg-[#001e42] text-white hover:bg-[#DCC9A3] transition"
+                           className="w-full bg-[#000000] text-white hover:bg-[#e5e5e5] transition"
                           >
                             Edit Item
                           </Button>
@@ -304,14 +311,14 @@ setBudgetCategories(cats);
           <Button
             onClick={saveChecklist}
             disabled={saving}
-            className="w-full bg-[#001e42] text-white py-3 rounded-xl hover:bg-[#DCC9A3]"
+            className="w-full bg-[#000000] text-white py-3 rounded-xl hover:bg-[#e5e5e5]"
           >
             {saving ? "Saving..." : "Save Checklist"}
           </Button>
         </div>
       </main>
 
-      {/* 🔵 Modal Editar Item */}
+      {/* ðŸ”µ Modal Editar Item */}
       <Dialog open={showEditModal} onOpenChange={setShowEditModal}>
         <DialogContent className="sm:max-w-md rounded-2xl shadow-xl bg-white">
           <DialogHeader>
@@ -320,7 +327,7 @@ setBudgetCategories(cats);
           {editItem && (
             <div className="space-y-3 mt-2">
               <select
-                className="w-full border rounded-xl p-2 bg-gray-50 focus:ring-2 focus:ring-[#DCC9A3]"
+                className="w-full border rounded-xl p-2 bg-gray-50 focus:ring-2 focus:ring-[#e5e5e5]"
                 value={editItem.category}
                 onChange={(e) =>
                   setEditItem({ ...editItem, category: e.target.value })
@@ -355,14 +362,14 @@ setBudgetCategories(cats);
           <DialogFooter className="mt-5 flex justify-center">
             <Button
               onClick={handleEditSave}
-        className="w-2/3 bg-[#001e42] text-white font-medium hover:bg-[#DCC9A3] hover:text-[#001e42] transition rounded-xl py-2"
+        className="w-2/3 bg-[#000000] text-white font-medium hover:bg-[#e5e5e5] hover:text-[#000000] transition rounded-xl py-2"
             >
               Save Changes
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      {/* 🔵 Modal Añadir Nuevo Item */}
+      {/* ðŸ”µ Modal AÃ±adir Nuevo Item */}
 <Dialog open={showAddModal} onOpenChange={setShowAddModal}>
   <DialogContent className="sm:max-w-md rounded-2xl shadow-xl bg-white">
     <DialogHeader>
@@ -370,7 +377,7 @@ setBudgetCategories(cats);
     </DialogHeader>
     <div className="space-y-3 mt-2">
       <select
-        className="w-full border rounded-xl p-2 bg-gray-50 focus:ring-2 focus:ring-[#DCC9A3]"
+        className="w-full border rounded-xl p-2 bg-gray-50 focus:ring-2 focus:ring-[#e5e5e5]"
         value={newItem.category}
         onChange={(e) =>
           setNewItem({ ...newItem, category: e.target.value })
@@ -402,7 +409,7 @@ setBudgetCategories(cats);
       <Button
         onClick={() => {
           if (!newItem.task.trim()) {
-            alert("Please enter a task name.");
+            showToast({ title: "Please enter a task name.", variant: "warning" });
             return;
           }
           setRows((prev) => [...prev, { ...newItem, expanded: false }]);
@@ -414,7 +421,7 @@ setBudgetCategories(cats);
           });
           setShowAddModal(false);
         }}
-        className="w-2/3 bg-[#001e42] text-white font-medium hover:bg-[#DCC9A3] hover:text-[#001e42] transition rounded-xl py-2"
+        className="w-2/3 bg-[#000000] text-white font-medium hover:bg-[#e5e5e5] hover:text-[#000000] transition rounded-xl py-2"
       >
         Add
       </Button>

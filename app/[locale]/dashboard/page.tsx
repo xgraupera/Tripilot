@@ -1,59 +1,280 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import type { ElementType } from "react";
 import Link from "next/link";
-import NavBar from "@/components/NavBar";
-import FooterBar from "@/components/FooterBar";
-import dynamic from "next/dynamic";
-/* import "leaflet/dist/leaflet.css"; */
 import TripsMap from "@/components/TripsMap";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"; // Ajusta la ruta según tu proyecto
-import { Button } from "@/components/ui/button"; // Si ya usas un Button personalizado
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { confirmAction, showToast } from "@/components/ui/feedback";
 import { useParams } from "next/navigation";
+import { SessionProvider, useSession } from "next-auth/react";
+import {
+  CalendarDays,
+  CloudSun,
+  Home,
+  MapPin,
+  Plus,
+  ReceiptText,
+  Route,
+  TicketCheck,
+  Users,
+  WalletCards,
+  X,
+} from "lucide-react";
 import en from "@/i18n/en.json";
 import es from "@/i18n/es.json";
-import { SessionProvider } from "next-auth/react";
+import NavBar from "@/components/NavBar";
+import { getTripInitial } from "@/lib/tripCategories";
 
-/* 
-const MapComponent = dynamic(
-  () => import("@/components/MapComponent"),
-  { ssr: false }
-);
- */
+type Trip = {
+  id: number;
+  name: string;
+  startDate: string;
+  endDate: string;
+  durationDays: number;
+  travelers: number;
+  latitude?: number | null;
+  longitude?: number | null;
+};
+
+type WeatherData = {
+  main?: { temp?: number; temp_min?: number };
+  weather?: Array<{ icon: string; description: string }>;
+};
+
+type TripStatus = "all" | "current" | "upcoming" | "past" | "risk";
+
+type DashboardSummary = {
+  totalBudget: number;
+  spentSoFar: number;
+  pendingReservations: Array<{
+    id: number;
+    type: string;
+    amount: number;
+    startDate?: string | null;
+  }>;
+  recentExpenses: Array<{
+    id: string;
+    description: string;
+    amount: number;
+    date: string;
+  }>;
+};
 
 export default function DashboardPage() {
-const params = useParams<{ locale: string }>();
-const locale = params?.locale ?? "en";// fallback
-  const [trips, setTrips] = useState<any[]>([]);
+  const params = useParams<{ locale: string }>();
+  const locale = params?.locale === "es" ? "es" : "en";
+  const t = locale === "es" ? es : en;
+  const copy = t.dashboardPage;
+
+  const [trips, setTrips] = useState<Trip[]>([]);
   const [form, setForm] = useState({
     name: "",
     startDate: "",
     endDate: "",
-    travelers: "",
+    travelers: "1",
     latitude: "",
     longitude: "",
   });
-  const [markerIcon, setMarkerIcon] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<any[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
+  const [activeFilter, setActiveFilter] = useState<TripStatus>("all");
+  const [summaries, setSummaries] = useState<Record<number, DashboardSummary>>({});
+  const [weatherData, setWeatherData] = useState<Record<number, WeatherData>>(
+    {}
+  );
 
   const typingTimer = useRef<NodeJS.Timeout | null>(null);
 
-const t = locale === "es" ? es : en;
+  const today = useMemo(() => {
+    const now = new Date();
+    now.setHours(0, 0, 0, 0);
+    return now;
+  }, []);
 
+  const groupedTrips = useMemo(() => {
+    const current: Trip[] = [];
+    const upcoming: Trip[] = [];
+    const past: Trip[] = [];
 
+    trips.forEach((trip) => {
+      const start = normalizeDate(trip.startDate);
+      const end = normalizeDate(trip.endDate);
 
-  // 🧭 Debounce estable
-  function debounce(callback: Function, delay = 400) {
-    if (typingTimer.current) clearTimeout(typingTimer.current);
-    typingTimer.current = setTimeout(() => callback(), delay);
+      if (start <= today && end >= today) current.push(trip);
+      else if (start > today) upcoming.push(trip);
+      else past.push(trip);
+    });
+
+    return {
+      current: current.sort(byStartAsc),
+      upcoming: upcoming.sort(byStartAsc),
+      past: past.sort(byStartDesc),
+    };
+  }, [trips, today]);
+
+  const filteredTrips = useMemo(() => {
+    if (activeFilter === "current") return groupedTrips.current;
+    if (activeFilter === "upcoming") return groupedTrips.upcoming;
+    if (activeFilter === "past") return groupedTrips.past;
+    if (activeFilter === "risk") {
+      return trips.filter((trip) => {
+        const summary = summaries[trip.id];
+        return (
+          summary &&
+          summary.totalBudget > 0 &&
+          summary.spentSoFar > summary.totalBudget
+        );
+      });
+    }
+
+    return trips;
+  }, [activeFilter, groupedTrips, summaries, trips]);
+
+  const filterCounts = useMemo(
+    () => ({
+      all: trips.length,
+      current: groupedTrips.current.length,
+      upcoming: groupedTrips.upcoming.length,
+      past: groupedTrips.past.length,
+      risk: trips.filter((trip) => {
+        const summary = summaries[trip.id];
+        return (
+          summary &&
+          summary.totalBudget > 0 &&
+          summary.spentSoFar > summary.totalBudget
+        );
+      }).length,
+    }),
+    [groupedTrips, summaries, trips]
+  );
+  const hasCurrentTrip = groupedTrips.current.length > 0;
+
+  useEffect(() => {
+    fetchTrips();
+  }, [locale]);
+
+  async function fetchTrips() {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/trips");
+      if (res.ok) {
+        const data = (await res.json()) as Trip[];
+        const sorted = data.sort(byStartAsc);
+        setTrips(sorted);
+
+        sorted.forEach((trip) => {
+          if (trip.latitude != null && trip.longitude != null) {
+            fetchWeather(trip.latitude, trip.longitude, trip.id);
+          }
+        });
+        loadTripSummaries(sorted);
+      }
+    } catch (err) {
+      console.error("Error fetching trips:", err);
+    } finally {
+      setLoading(false);
+    }
   }
 
-  // 🌍 Autocompletado de ciudades
+  async function loadTripSummaries(list: Trip[]) {
+    try {
+      const currentTrip = list.find((trip) => {
+        const start = normalizeDate(trip.startDate);
+        const end = normalizeDate(trip.endDate);
+        return start <= today && end >= today;
+      });
+
+      const entries = await Promise.all(
+        list.map(async (trip) => {
+          const tripRes = await fetch(`/api/trips/${trip.id}`);
+          const tripData = tripRes.ok ? await tripRes.json() : {};
+          let pendingReservations: DashboardSummary["pendingReservations"] = [];
+          let recentExpenses: DashboardSummary["recentExpenses"] = [];
+
+          if (currentTrip?.id === trip.id) {
+            const [reservationRes, expenseRes] = await Promise.all([
+              fetch(`/api/reservations?tripId=${trip.id}`),
+              fetch(`/api/expenses?tripId=${trip.id}`),
+            ]);
+
+            if (reservationRes.ok) {
+              const reservationData = await reservationRes.json();
+              pendingReservations = (reservationData.reservations || [])
+                .filter((item: any) => !item.confirmed)
+                .slice(0, 3)
+                .map((item: any) => ({
+                  id: item.id,
+                  type: item.type || item.category || "Reservation",
+                  amount: Number(item.amount) || 0,
+                  startDate: item.startDate,
+                }));
+            }
+
+            if (expenseRes.ok) {
+              const expenses = await expenseRes.json();
+              recentExpenses = (Array.isArray(expenses) ? expenses : [])
+                .slice(-3)
+                .reverse()
+                .map((item: any) => ({
+                  id: item.id,
+                  description: item.description || item.category || "Expense",
+                  amount: Number(item.amount) || 0,
+                  date: item.date,
+                }));
+            }
+          }
+
+          return [
+            trip.id,
+            {
+              totalBudget: Number(tripData.totalBudget) || 0,
+              spentSoFar: Number(tripData.spentSoFar) || 0,
+              pendingReservations,
+              recentExpenses,
+            },
+          ] as const;
+        })
+      );
+
+      setSummaries(Object.fromEntries(entries));
+    } catch (err) {
+      console.error("Dashboard summaries error:", err);
+    }
+  }
+
+  async function fetchWeather(lat: number, lon: number, tripId: number) {
+    const apiKey = process.env.NEXT_PUBLIC_OPENWEATHER_KEY;
+    if (!apiKey) return;
+
+    try {
+      const res = await fetch(
+        `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&units=metric&lang=${locale}&appid=${apiKey}`
+      );
+      if (!res.ok) return;
+      const data = await res.json();
+      setWeatherData((prev) => ({ ...prev, [tripId]: data }));
+    } catch (err) {
+      console.error("Error fetching weather:", err);
+    }
+  }
+
+  function debounce(callback: () => void, delay = 400) {
+    if (typingTimer.current) clearTimeout(typingTimer.current);
+    typingTimer.current = setTimeout(callback, delay);
+  }
+
   async function fetchCitySuggestions(query: string) {
     if (!query || query.length < 2) {
       setSuggestions([]);
@@ -64,9 +285,7 @@ const t = locale === "es" ? es : en;
     try {
       const res = await fetch(`/api/cities?q=${encodeURIComponent(query)}`);
       const json = await res.json();
-
       if (!res.ok || json.error) {
-        console.error("API error:", json.error || res.statusText);
         setSuggestions([]);
         setShowSuggestions(false);
         return;
@@ -81,79 +300,27 @@ const t = locale === "es" ? es : en;
     }
   }
 
-
-
   function handleCitySelect(city: any) {
-  setForm({
-    ...form,
-    name: `${city.name}, ${city.country}`,
-    latitude: city.latitude,
-    longitude: city.longitude,
-  });
-  setShowSuggestions(false);
-}
-
-const [weatherData, setWeatherData] = useState<Record<number, any>>({}); // key = trip.id
-
-async function fetchWeather(lat: number, lon: number, tripId: number) {
-  try {
-    const apiKey = process.env.NEXT_PUBLIC_OPENWEATHER_KEY; // Tu API key de OpenWeatherMap
-    const res = await fetch(
-  `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&units=metric&appid=${apiKey}`
-);
-    if (!res.ok) throw new Error("Weather fetch failed");
-    const data = await res.json();
-    setWeatherData((prev) => ({ ...prev, [tripId]: data }));
-  } catch (err) {
-    console.error("Error fetching weather:", err);
-  }
-}
-
-  // 🚀 Cargar viajes al iniciar
-  useEffect(() => {
-    fetchTrips();
-  }, []);
-
-  async function fetchTrips() {
-    setLoading(true);
-    try {
-      const res = await fetch("/api/trips");
-      if (res.ok) {
-        const data = await res.json();
-        setTrips(
-  data.sort((a: any, b: any) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())
-);
-
-        // ✅ Aquí sí existe `data`, llamamos a fetchWeather
-      data.forEach((trip: any) => {
-        if (trip.latitude && trip.longitude) {
-          fetchWeather(trip.latitude, trip.longitude, trip.id);
-        }
-      });
-    
-      } else {
-        console.error("Failed to fetch trips");
-      }
-    } catch (err) {
-      console.error("Error fetching trips:", err);
-    } finally {
-      setLoading(false);
-    }
+    setForm({
+      ...form,
+      name: `${city.name}, ${city.country}`,
+      latitude: city.latitude,
+      longitude: city.longitude,
+    });
+    setShowSuggestions(false);
   }
 
-  // ✈️ Crear nuevo viaje
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleSubmit(e?: FormEvent) {
+    e?.preventDefault();
     setError(null);
 
     if (!form.startDate || !form.endDate) {
-  setError("Start and End dates are required.");
-  setSubmitting(false);
-  return;
-}
+      setError(copy.requiredDates);
+      return;
+    }
 
-    if (form.startDate && form.endDate && new Date(form.endDate) < new Date(form.startDate)) {
-      setError("End date cannot be earlier than the start date.");
+    if (new Date(form.endDate) < new Date(form.startDate)) {
+      setError(copy.invalidDates);
       return;
     }
 
@@ -166,343 +333,983 @@ async function fetchWeather(lat: number, lon: number, tripId: number) {
           name: form.name.trim(),
           startDate: form.startDate,
           endDate: form.endDate,
-          travelers: Number(form.travelers),
+          travelers: Number(form.travelers || 1),
           latitude: form.latitude ? parseFloat(form.latitude) : null,
           longitude: form.longitude ? parseFloat(form.longitude) : null,
         }),
       });
 
       if (res.ok) {
-        setForm({ name: "", startDate: "", endDate: "", travelers: "", latitude: "", longitude: "" });
+        resetForm();
         await fetchTrips();
         setModalOpen(false);
+        showToast({ title: copy.tripCreated, variant: "success" });
       } else {
-        const err = await res.json();
-        setError("Error creating trip: " + (err?.error || res.statusText));
+        const err = await res.json().catch(() => ({}));
+        setError(`${copy.createError}: ${err?.error || res.statusText}`);
       }
     } catch (err) {
       console.error("Create trip error:", err);
-      setError("Network error creating trip");
+      setError(copy.networkError);
     } finally {
       setSubmitting(false);
     }
   }
 
   async function handleDelete(id: number) {
-    if (!confirm("Are you sure you want to delete this trip?")) return;
+    const confirmed = await confirmAction({
+      title: copy.deleteTrip,
+      description: copy.deleteConfirm,
+      confirmLabel: copy.deleteTrip,
+      cancelLabel: copy.cancel,
+      variant: "danger",
+    });
+    if (!confirmed) return;
+
     try {
       const res = await fetch(`/api/trips/${id}`, { method: "DELETE" });
       if (res.ok) {
-        setTrips((prev) => prev.filter((t) => t.id !== id));
+        setTrips((prev) => prev.filter((trip) => trip.id !== id));
+        showToast({ title: copy.tripDeleted, variant: "success" });
       } else {
-        const err = await res.json();
-        alert("Error deleting trip: " + (err?.error || res.statusText));
+        showToast({ title: copy.deleteError, variant: "error" });
       }
     } catch (err) {
       console.error("Delete trip error:", err);
-      alert("Network error deleting trip");
+      showToast({ title: copy.deleteError, variant: "error" });
     }
   }
 
-  return (
-    
-    <>
-  <SessionProvider>
-      <NavBar />
-  
-      <main className="p-8 space-y-10 bg-gray-50 pt-20">
-        <h1 className="text-3xl font-bold mb-4">{t.dashboard}</h1>
-
-        <p className="text-center text-gray-700 text-lg max-w-2xl mx-auto mt-4 mb-8 leading-relaxed">
-          Every great adventure begins here.
-          Create a new trip or revisit your ongoing journeys.
-        </p>
-        <div className="text-center">
- <button 
-  onClick={() => setModalOpen(true)}
-  className="
-    bg-[#001e42] 
-    text-white 
-    px-10 py-4 
-    rounded-xl 
-    leading-none 
-    inline-flex items-center justify-center
-    hover:bg-[#DCC9A3] 
-    transition 
-    shadow-lg 
-    hover:scale-105 
-    hover:bg-[#e6d6b3]
-  "
->
-  Create New Trip
-</button>
-
-</div>
-
-        {/* Lista de viajes */}
-        <section>
-          <h2 className="text-xl font-semibold mb-3 text-[#001e42]">Your Trips</h2>
-          {loading ? (
-            <p className="text-gray-500">Loading trips...</p>
-          ) : trips.length === 0 ? (
-            <p className="text-gray-500 italic">You have not created a trip yet!</p>
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {trips.map((trip) => {
-  // Estado según fecha
-  const today = new Date();
-  const start = new Date(trip.startDate);
-  const end = new Date(trip.endDate);
-
-   {/*  let shadowColor = "";*/}
-
-     {/* De momento no pongo la sobra de colores
-  if (today >= start && today <= end) {
-    shadowColor = "shadow-[0_0_10px_rgba(134,239,172,0.4)]"; // Ongoing
-  } else if (today < start) {
-    shadowColor = "shadow-[0_0_10px_rgba(253,224,71,0.3)]"; // Upcoming
-  } else {
-    shadowColor = "shadow-md"; // Completed. Para color rojo: "shadow-[0_0_10px_rgba(248,113,113,0.3)]"
+  function resetForm() {
+    setForm({
+      name: "",
+      startDate: "",
+      endDate: "",
+      travelers: "1",
+      latitude: "",
+      longitude: "",
+    });
+    setError(null);
+    setSuggestions([]);
+    setShowSuggestions(false);
   }
- */}
-  const shadowColor = "shadow-md";
 
   return (
-    <div
-      key={trip.id}
-      className={`bg-white rounded-xl  p-5 hover:shadow-lg transition relative  ${shadowColor}`}
-      /* Para quitar el shadow de colores poner: shadow-md y no ${shadowColor}*/
-    >
-      <Link href={`/${locale}/dashboard/trip/${trip.id}/main`} className="block">
-        <h3 className="text-lg font-semibold text-[#001e42]">{trip.name}</h3>
+    <SessionProvider>
+      <NavBar/>
+      <main className="min-h-screen bg-[#fafafa] px-6 pt-28 text-black md:px-10">
+        
+        <section className="mx-auto grid max-w-7xl gap-5 lg:grid-cols-[260px_1fr]">
+          <DashboardSidebar
+            copy={copy}
+            t={t}
+            locale={locale}
+            trips={trips}
+            onCreate={() => setModalOpen(true)}
+          />
 
-        {/* Fechas a la izquierda, clima a la derecha */}
-        <div className="flex justify-between items-start text-sm text-gray-600">
-          <div>
-            <p>
-              {new Date(trip.startDate).toLocaleDateString()} →{" "}
-              {new Date(trip.endDate).toLocaleDateString()}
-            </p>
-            <p>
-              {trip.durationDays} Days | Travelers: {trip.travelers}
-            </p>
-          </div>
-
-          {/* Clima */}
-          <div className="text-right flex flex-col items-end">
-            {weatherData[trip.id] && weatherData[trip.id].main && weatherData[trip.id].weather ? (
-              <div className="flex flex-col items-end">
-                <p className="text-gray-700">
-                  {Math.round(weatherData[trip.id].main.temp)}°C | {Math.round(weatherData[trip.id].main.temp_min)}°C
-                </p>
-                <div className="flex items-center gap-1">
-                  <img
-                    src={`http://openweathermap.org/img/wn/${weatherData[trip.id].weather[0].icon}@2x.png`}
-                    alt={weatherData[trip.id].weather[0].description}
-                    className="w-6 h-6"
-                  />
-                  <p className="capitalize text-gray-700 text-sm">
-                    {weatherData[trip.id].weather[0].description}
+          <div className="overflow-hidden rounded-[24px] border border-zinc-200 bg-white shadow-sm">
+            <div className="border-b border-zinc-100 px-5 py-5 md:px-7">
+              <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+                <div>
+                  <p className="mb-2 text-sm font-semibold uppercase tracking-[0.22em] text-zinc-500">
+                    {t.hero.headline}
+                  </p>
+                  <h1 className="mt-1 text-3xl font-extrabold tracking-tight md:text-4xl">
+                    {t.dashboard}
+                  </h1>
+                  <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-500">
+                    {copy.intro}
                   </p>
                 </div>
+                <button
+                  onClick={() => setModalOpen(true)}
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-black px-5 text-sm font-semibold text-white transition hover:bg-zinc-800"
+                >
+                  <Plus className="h-4 w-4" />
+                  {copy.createTrip}
+                </button>
               </div>
-            ) : (
-              <p className="text-gray-400 italic">Weather not available</p>
-            )}
+            </div>
+
+            <div className="space-y-8 p-5 md:p-7">
+              {loading ? (
+                <p className="rounded-2xl border border-zinc-200 bg-white p-6 text-zinc-500">
+                  {copy.loadingTrips}
+                </p>
+              ) : trips.length === 0 ? (
+                <PremiumEmptyState
+                  title={copy.emptyTitle}
+                  text={copy.empty}
+                  action={copy.createTrip}
+                  onAction={() => setModalOpen(true)}
+                />
+              ) : (
+                <>
+                  <DashboardFilterBar
+                    copy={copy}
+                    active={activeFilter}
+                    counts={filterCounts}
+                    onChange={setActiveFilter}
+                  />
+
+                  {hasCurrentTrip && (
+                  <div className="grid gap-5 xl:grid-cols-[1fr_1.05fr]">
+                    <DashboardFocus
+                      copy={copy}
+                      trips={groupedTrips.current}
+                      locale={locale}
+                      weatherData={weatherData}
+                      summary={
+                        groupedTrips.current[0]
+                          ? summaries[groupedTrips.current[0].id]
+                          : undefined
+                      }
+                    />
+
+                    <DashboardMapSection copy={copy} trips={filteredTrips} />
+                  </div>
+                  )}
+
+                  {activeFilter === "all" ? (
+                    <>
+                      <TripSection
+                        title={copy.currentTrips}
+                        empty={copy.noCurrentTrips}
+                        trips={groupedTrips.current}
+                        locale={locale}
+                        copy={copy}
+                        weatherData={weatherData}
+                        today={today}
+                        onDelete={handleDelete}
+                      />
+
+                      <TripSection
+                        title={copy.upcomingTrips}
+                        empty={copy.noUpcomingTrips}
+                        trips={groupedTrips.upcoming}
+                        locale={locale}
+                        copy={copy}
+                        weatherData={weatherData}
+                        today={today}
+                        onDelete={handleDelete}
+                      />
+
+                      <TripSection
+                        title={copy.pastTrips}
+                        empty={copy.noPastTrips}
+                        trips={groupedTrips.past}
+                        locale={locale}
+                        copy={copy}
+                        weatherData={weatherData}
+                        today={today}
+                        onDelete={handleDelete}
+                      />
+                    </>
+                  ) : (
+                    <TripSection
+                      title={filterTitle(activeFilter, copy)}
+                      empty={filterEmpty(activeFilter, copy)}
+                      trips={filteredTrips}
+                      locale={locale}
+                      copy={copy}
+                      weatherData={weatherData}
+                      today={today}
+                      onDelete={handleDelete}
+                    />
+                  )}
+
+                  {!hasCurrentTrip && (
+                    <DashboardMapSection copy={copy} trips={filteredTrips} />
+                  )}
+                </>
+              )}
+            </div>
           </div>
+        </section>
+
+        <Dialog
+          open={modalOpen}
+          onOpenChange={(open) => {
+            setModalOpen(open);
+            if (!open) resetForm();
+          }}
+        >
+          <DialogContent className="w-[92vw] rounded-3xl border border-zinc-200 bg-white p-6 shadow-2xl sm:max-w-lg">
+            <DialogHeader className="border-b border-zinc-100 pb-4">
+              <DialogTitle className="text-2xl font-extrabold text-black">
+                {copy.createTitle}
+              </DialogTitle>
+            </DialogHeader>
+
+            <form
+              id="create-trip-form"
+              onSubmit={handleSubmit}
+              className="mt-2 grid grid-cols-1 gap-4 sm:grid-cols-2"
+            >
+              <label className="relative flex flex-col sm:col-span-2">
+                <span className="mb-1 text-sm font-medium">
+                  {copy.destination}
+                </span>
+                <input
+                  type="text"
+                  placeholder={copy.destinationPlaceholder}
+                  value={form.name}
+                  onChange={(e) => {
+                    setForm({ ...form, name: e.target.value });
+                    debounce(() => fetchCitySuggestions(e.target.value));
+                  }}
+                  onFocus={() => form.name && setShowSuggestions(true)}
+                  onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
+                  required
+                  className="h-11 rounded-xl border border-zinc-300 bg-zinc-50 px-3 outline-none transition focus:border-black focus:bg-white"
+                />
+                {showSuggestions && suggestions.length > 0 && (
+                  <ul className="absolute top-full z-10 mt-1 max-h-44 w-full overflow-y-auto rounded-md border border-zinc-200 bg-white shadow-md">
+                    {suggestions.map((suggestion, index) => (
+                      <li
+                        key={`${suggestion.name}-${index}`}
+                        onClick={() => handleCitySelect(suggestion)}
+                        className="cursor-pointer px-3 py-2 text-sm hover:bg-zinc-100"
+                      >
+                        {suggestion.name}, {suggestion.country}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </label>
+
+              <InputField
+                label={copy.travelersLabel}
+                type="number"
+                value={form.travelers}
+                onChange={(value) => setForm({ ...form, travelers: value })}
+                min="1"
+              />
+              <InputField
+                label={copy.startDate}
+                type="date"
+                value={form.startDate}
+                onChange={(value) => setForm({ ...form, startDate: value })}
+              />
+              <InputField
+                label={copy.endDate}
+                type="date"
+                value={form.endDate}
+                onChange={(value) => setForm({ ...form, endDate: value })}
+                min={form.startDate || undefined}
+              />
+              <InputField
+                label={copy.latitude}
+                type="number"
+                value={form.latitude}
+                onChange={(value) => setForm({ ...form, latitude: value })}
+                step="any"
+              />
+              <InputField
+                label={copy.longitude}
+                type="number"
+                value={form.longitude}
+                onChange={(value) => setForm({ ...form, longitude: value })}
+                step="any"
+              />
+
+              {error && (
+                <p className="rounded-md bg-red-50 px-3 py-2 text-center text-sm font-medium text-red-700 sm:col-span-2">
+                  {error}
+                </p>
+              )}
+            </form>
+
+            <DialogFooter className="pt-2">
+              <Button
+                type="submit"
+                form="create-trip-form"
+                disabled={submitting}
+                className="h-11 w-full rounded-full bg-black text-white hover:bg-zinc-800"
+              >
+                {submitting ? copy.creating : copy.createTrip}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </main>
+    </SessionProvider>
+  );
+}
+
+function DashboardSidebar({
+  copy,
+  t,
+  locale,
+  trips,
+  onCreate,
+}: {
+  copy: typeof es.dashboardPage;
+  t: typeof es;
+  locale: string;
+  trips: Trip[];
+  onCreate: () => void;
+}) {
+  const { data: session } = useSession();
+  const latestTrips = trips.slice(0, 5);
+  const userLabel =
+    session?.user?.name ||
+    session?.user?.email?.split("@")[0] ||
+    copy.profileFallback;
+  const initial = userLabel.charAt(0).toUpperCase();
+
+  return (
+    <aside className="rounded-[24px] border border-zinc-200 bg-white p-3 shadow-sm sm:p-4 lg:sticky lg:top-8 lg:h-[calc(100vh-4rem)]">
+      <Link
+        href={`/${locale}/profile`}
+        className="flex items-center gap-3 rounded-2xl bg-zinc-50 p-3 transition hover:bg-zinc-100"
+      >
+        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-black text-sm font-bold text-white">
+          {initial}
+        </div>
+        <div className="min-w-0">
+          <p className="truncate font-bold">{userLabel}</p>
+          <p className="text-xs text-zinc-500">{copy.openProfile}</p>
         </div>
       </Link>
 
       <button
-        onClick={() => handleDelete(trip.id)}
-        className="absolute top-3 right-3.5 text-red-500 hover:text-red-700 transition opacity-80 group-hover:opacity-100"
-        title="Delete trip"
+        onClick={onCreate}
+        className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-black px-4 text-sm font-semibold text-white transition hover:bg-zinc-800"
       >
-        ✕
+        <Plus className="h-4 w-4" />
+        {copy.createTrip}
       </button>
+
+      <div className="mt-7 hidden lg:block">
+        <p className="mb-3 px-2 text-xs font-bold uppercase tracking-wide text-zinc-400">
+          {t.yourTrips}
+        </p>
+        <div className="space-y-2">
+          {latestTrips.length === 0 ? (
+            <p className="px-2 text-sm text-zinc-500">{copy.empty}</p>
+          ) : (
+            latestTrips.map((trip) => (
+              <Link
+                key={trip.id}
+                href={`/${locale}/dashboard/trip/${trip.id}/main`}
+                className="flex items-center gap-3 rounded-xl px-2 py-2 transition hover:bg-zinc-50"
+              >
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-black text-xs font-bold text-white">
+                  {getTripInitial(trip.name)}
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-semibold" style={{ overflowWrap: "anywhere" }}>
+                    {trip.name}
+                  </span>
+                  <span className="block text-xs text-zinc-500">
+                    {formatDateRange(trip, locale)}
+                  </span>
+                </span>
+              </Link>
+            ))
+          )}
+        </div>
+      </div>
+
+      <nav className="mt-7 hidden space-y-2 lg:block">
+        <Link
+          href={`/${locale}/dashboard`}
+          className="flex items-center gap-3 rounded-xl bg-zinc-100 px-3 py-2 text-sm font-semibold text-black"
+        >
+          <Home className="h-4 w-4" />
+          {t.dashboard}
+        </Link>
+        <Link
+          href={`/${locale}`}
+          className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold text-zinc-600 transition hover:bg-zinc-50 hover:text-black"
+        >
+          <Route className="h-4 w-4" />
+          Tripilot
+        </Link>
+      </nav>
+    </aside>
+  );
+}
+
+function DashboardFilterBar({
+  copy,
+  active,
+  counts,
+  onChange,
+}: {
+  copy: typeof es.dashboardPage;
+  active: TripStatus;
+  counts: Record<TripStatus, number>;
+  onChange: (filter: TripStatus) => void;
+}) {
+  const filters: Array<{ key: TripStatus; label: string }> = [
+    { key: "all", label: copy.filterAll },
+    { key: "current", label: copy.filterCurrent },
+    { key: "upcoming", label: copy.filterUpcoming },
+    { key: "past", label: copy.filterPast },
+    { key: "risk", label: copy.filterRisk },
+  ];
+
+  return (
+    <div className="flex flex-wrap gap-2 rounded-2xl border border-zinc-200 bg-zinc-50 p-2">
+      {filters.map((filter) => (
+        <button
+          key={filter.key}
+          onClick={() => onChange(filter.key)}
+          className={`inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold transition ${
+            active === filter.key
+              ? "bg-black text-white"
+              : "bg-white text-zinc-600 hover:text-black"
+          }`}
+        >
+          {filter.label}
+          <span
+            className={`rounded-full px-2 py-0.5 text-xs ${
+              active === filter.key
+                ? "bg-white/15 text-white"
+                : "bg-zinc-100 text-zinc-500"
+            }`}
+          >
+            {counts[filter.key]}
+          </span>
+        </button>
+      ))}
     </div>
   );
-})}
+}
 
-</div>
- )}
-          
-        </section>
+function PremiumEmptyState({
+  title,
+  text,
+  action,
+  onAction,
+}: {
+  title: string;
+  text: string;
+  action: string;
+  onAction: () => void;
+}) {
+  return (
+    <section className="rounded-3xl border border-zinc-200 bg-white p-8 text-center shadow-sm">
+      <div className="mx-auto mb-5 grid h-14 w-14 place-items-center rounded-2xl bg-black text-white">
+        <Route className="h-6 w-6" />
+      </div>
+      <h2 className="text-2xl font-extrabold tracking-tight">{title}</h2>
+      <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-zinc-500">
+        {text}
+      </p>
+      <button
+        onClick={onAction}
+        className="mt-6 inline-flex h-11 items-center justify-center rounded-full bg-black px-5 text-sm font-semibold text-white transition hover:bg-zinc-800"
+      >
+        {action}
+      </button>
+    </section>
+  );
+}
 
-        {/* 🌍 MAPA DE VIAJES */}
-        
-        
-{/* 🌍 MAPA GENERAL DE VIAJES */}
- <section className="pt-4">
-<h2 className="text-xl font-semibold mb-3 text-[#001e42]">Trips Map</h2>
+function DashboardMapSection({
+  copy,
+  trips,
+}: {
+  copy: typeof es.dashboardPage;
+  trips: Trip[];
+}) {
+  return (
+    <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-bold">{copy.allTripsMap}</h2>
+          <p className="text-sm text-zinc-500">{copy.mapHint}</p>
+        </div>
+        <MapPin className="h-5 w-5 text-black" />
+      </div>
+      <TripsMap trips={trips} />
+    </section>
+  );
+}
 
-  
+function DashboardFocus({
+  copy,
+  trips,
+  locale,
+  weatherData,
+  summary,
+}: {
+  copy: typeof es.dashboardPage;
+  trips: Trip[];
+  locale: string;
+  weatherData: Record<number, WeatherData>;
+  summary?: DashboardSummary;
+}) {
+  if (trips.length === 0) return null;
 
-{/*
-<section className="w-full h-[400px] rounded-xl overflow-hidden shadow">
-  <MapComponent trips={trips} />
-</section>
-*/}
+  const trip = trips[0];
+  const weather = weatherData[trip.id];
+  const totalBudget = summary?.totalBudget ?? 0;
+  const spent = summary?.spentSoFar ?? 0;
+  const remaining = totalBudget - spent;
+  const percentage = totalBudget > 0 ? Math.min(100, (spent / totalBudget) * 100) : 0;
+  const overBudget = totalBudget > 0 && spent > totalBudget;
 
-
-
-  
-
-  <TripsMap trips={trips} />
-
-
-</section>
-
-        
-
-        {/* Crear un nuevo viaje */}
-        <Dialog
-  open={modalOpen}
-  onOpenChange={(open) => {
-    setModalOpen(open);
-    if (!open) {
-      // Si cerramos el modal, reseteamos el formulario y el error
-      setForm({ name: "", startDate: "", endDate: "", travelers: "", latitude: "", longitude: "" });
-      setError(null);
-    }
-  }}
->
-  <DialogContent className="sm:max-w-md rounded-2xl shadow-xl bg-white">
-    <DialogHeader className="text-center space-y-2">
-      <DialogTitle className="text-lg font-semibold text-[#001e42]">
-        Create a New Trip
-      </DialogTitle>
-    </DialogHeader>
-
-    <div className="space-y-3 mt-2">
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        {/* Trip Name */}
-        <div className="flex flex-col sm:col-span-2">
-          <label className="mb-1">Trip Name</label>
-          <div className="relative">
-            <input
-              type="text"
-              placeholder="Rome"
-              value={form.name}
-              onChange={(e) => {
-                setForm({ ...form, name: e.target.value });
-                debounce(() => fetchCitySuggestions(e.target.value));
-              }}
-              onFocus={() => form.name && setShowSuggestions(true)}
-              onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
-              required
-              className="border p-2 border-gray-200 rounded-lg w-full"
+  return (
+    <section className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
+      <div className="grid gap-6 p-5">
+        <div>
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-zinc-100 px-3 py-1 text-xs font-bold uppercase tracking-[0.18em] text-zinc-700">
+              {copy.importantNow}
+            </span>
+            <span className="rounded-full border border-zinc-200 px-3 py-1 text-xs font-semibold text-zinc-500">
+              {copy.currentTrip}
+            </span>
+          </div>
+          <h2
+            className="text-2xl font-extrabold tracking-tight text-black"
+            style={{
+              display: "-webkit-box",
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: "vertical",
+              overflow: "hidden",
+              overflowWrap: "anywhere",
+            }}
+          >
+            {trip.name}
+          </h2>
+          <div className="mt-5 grid gap-3 text-sm text-zinc-700 sm:grid-cols-3">
+            <InfoPill
+              icon={WalletCards}
+              text={`${formatCurrency(spent)} / ${formatCurrency(totalBudget)}`}
             />
-            {showSuggestions && suggestions.length > 0 && (
-              <ul className="absolute z-10 bg-white border rounded-lg shadow-md w-full mt-1 max-h-40 overflow-y-auto">
-                {suggestions.map((s, i) => (
-                  <li
-                    key={i}
-                    onClick={() => handleCitySelect(s)}
-                    className="px-3 py-2 hover:bg-gray-100 cursor-pointer"
-                  >
-                    {s.name}, {s.country}
-                  </li>
-                ))}
-              </ul>
-            )}
+            <InfoPill
+              icon={TicketCheck}
+              text={`${summary?.pendingReservations.length ?? 0} ${copy.pendingReservations}`}
+            />
+            <InfoPill icon={CloudSun} text={weather?.main?.temp !== undefined ? formatWeather(weather, copy, locale) : copy.weatherUnavailable} />
+          </div>
+
+          <div className="mt-5 rounded-2xl border border-zinc-200 bg-zinc-50 p-4">
+            <div className="mb-2 flex items-center justify-between gap-3 text-sm">
+              <span className="font-semibold text-zinc-600">
+                {copy.budgetPulse}
+              </span>
+              <span
+                className={`font-extrabold ${
+                  overBudget ? "text-red-600" : "text-black"
+                }`}
+              >
+                {overBudget ? copy.overBudget : `${formatCurrency(Math.max(0, remaining))} ${copy.left}`}
+              </span>
+            </div>
+            <div className="h-2 rounded-full bg-zinc-200">
+              <div
+                className={`h-2 rounded-full ${overBudget ? "bg-red-600" : "bg-black"}`}
+                style={{ width: `${percentage}%` }}
+              />
+            </div>
+          </div>
+
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+            <Link
+              href={`/${locale}/dashboard/trip/${trip.id}/budget`}
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-black px-4 text-sm font-semibold text-white transition hover:bg-zinc-800"
+            >
+              <WalletCards className="h-4 w-4" />
+              {copy.reviewBudget}
+            </Link>
+            <Link
+              href={`/${locale}/dashboard/trip/${trip.id}/expenses?addExpense=1`}
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-zinc-300 bg-white px-4 text-sm font-semibold text-black transition hover:border-black"
+            >
+              <Plus className="h-4 w-4" />
+              {copy.addExpense}
+            </Link>
           </div>
         </div>
-
-        {/* Travelers */}
-         <div className="flex flex-col sm:col-span-2">
-          <label className="mb-1">Number of Travelers</label>
-          <input
-            type="number"
-            placeholder="2"
-            value={form.travelers}
-            onChange={(e) => setForm({ ...form, travelers: e.target.value })}
-            required
-            className="border p-2 border-gray-200 rounded-lg w-full"
-          />
-        </div>
-<div className="flex gap-4 sm:col-span-2">
-        {/* Start Date */}
-        <div className=" flex-col">
-          <label className="mb-1">Start Date</label>
-          <input
-  type="date"
-  required
-  value={form.startDate}
-  onChange={(e) =>
-    setForm({ ...form, startDate: e.target.value })
-  }
-  className="border p-2 border-gray-200 rounded-lg w-full"
-/>
-        </div>
-
-        {/* End Date */}
-        <div className=" flex-col">
-          <label className="mb-1">End Date</label>
-          <input
-  type="date"
-  required
-  value={form.endDate}
-  min={form.startDate || undefined}
-  onChange={(e) =>
-    setForm({ ...form, endDate: e.target.value })
-  }
-  className="border p-2 border-gray-200 rounded-lg w-full"
-/>
-        </div>
-</div>
-<div className="flex gap-4 sm:col-span-2">
-        {/* Latitude */}
-        <div className="flex flex-col">
-          <label className="mb-1">Latitude (Optional)</label>
-          <input
-            type="number"
-            step="any"
-            placeholder="41,89"
-            value={form.latitude || ""}
-            onChange={(e) => setForm({ ...form, latitude: e.target.value })}
-            className="border p-2 border-gray-200 rounded-lg w-full"
-          />
-        </div>
-
-        {/* Longitude */}
-        <div className="flex flex-col">
-          <label className="mb-1">Longitude (Optional)</label>
-          <input
-            type="number"
-            step="any"
-            placeholder="12,48"
-            value={form.longitude || ""}
-            onChange={(e) => setForm({ ...form, longitude: e.target.value })}
-            className="border p-2 border-gray-200 rounded-lg w-full"
-          />
-        </div>
-</div>
-        {error && (
-          <p className="text-red-600 text-sm mt-3 font-medium text-center sm:col-span-2">
-            ⚠️ {error}
-          </p>
-        )}
-      </form>
-    </div>
-
-    <DialogFooter className="mt-5 flex justify-center">
-      <Button
-        onClick={handleSubmit }
-        
-        disabled={submitting}
-        className="w-2/3 bg-[#001e42] text-white font-medium hover:bg-[#DCC9A3] hover:text-[#001e42] transition rounded-xl py-2"
-      >
-        {submitting ? "Creating..." : "Create Trip"}
-        
-      </Button>
-    </DialogFooter>
-  </DialogContent>
-</Dialog>
-
-      </main>
-      </SessionProvider>
-    </>
-   
+        <CurrentTimeline copy={copy} summary={summary} locale={locale} />
+      </div>
+    </section>
   );
+}
+
+function CurrentTimeline({
+  copy,
+  summary,
+  locale,
+}: {
+  copy: typeof es.dashboardPage;
+  summary?: DashboardSummary;
+  locale: string;
+}) {
+  const hasReservations = Boolean(summary?.pendingReservations.length);
+  const hasExpenses = Boolean(summary?.recentExpenses.length);
+
+  return (
+    <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-4">
+      <p className="mb-4 text-sm font-bold uppercase tracking-[0.18em] text-zinc-500">
+        {copy.timelineTitle}
+      </p>
+      <div className="space-y-3">
+        <TimelineRow
+          icon={WalletCards}
+          title={copy.timelineBudget}
+          text={
+            summary
+              ? `${formatCurrency(summary.spentSoFar)} ${copy.spentOf} ${formatCurrency(summary.totalBudget)}`
+              : copy.timelineLoading
+          }
+        />
+        <TimelineRow
+          icon={TicketCheck}
+          title={copy.timelineReservations}
+          text={
+            hasReservations
+              ? `${summary!.pendingReservations[0].type} · ${formatCurrency(summary!.pendingReservations[0].amount)}`
+              : copy.noPendingReservations
+          }
+        />
+        <TimelineRow
+          icon={ReceiptText}
+          title={copy.timelineExpenses}
+          text={
+            hasExpenses
+              ? `${summary!.recentExpenses[0].description} · ${formatCurrency(summary!.recentExpenses[0].amount)} · ${formatShortDate(summary!.recentExpenses[0].date, locale)}`
+              : copy.noRecentExpenses
+          }
+        />
+      </div>
+    </div>
+  );
+}
+
+function TimelineRow({
+  icon: Icon,
+  title,
+  text,
+}: {
+  icon: ElementType;
+  title: string;
+  text: string;
+}) {
+  return (
+    <div className="grid grid-cols-[32px_1fr] gap-3">
+      <div className="grid h-8 w-8 place-items-center rounded-full bg-white text-black shadow-sm">
+        <Icon className="h-4 w-4" />
+      </div>
+      <div className="min-w-0">
+        <p className="text-sm font-bold text-black">{title}</p>
+        <p className="truncate text-sm text-zinc-500">{text}</p>
+      </div>
+    </div>
+  );
+}
+
+function TripSection({
+  title,
+  empty,
+  trips,
+  locale,
+  copy,
+  weatherData,
+  today,
+  onDelete,
+}: {
+  title: string;
+  empty: string;
+  trips: Trip[];
+  locale: string;
+  copy: typeof es.dashboardPage;
+  weatherData: Record<number, WeatherData>;
+  today: Date;
+  onDelete: (id: number) => void;
+}) {
+  return (
+    <section>
+      <h2 className="mb-4 text-2xl font-bold">{title}</h2>
+      {trips.length === 0 ? (
+        <EmptyInline text={empty} />
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {trips.map((trip) => (
+            <TripCard
+              key={trip.id}
+              trip={trip}
+              locale={locale}
+              copy={copy}
+              weather={weatherData[trip.id]}
+              today={today}
+              onDelete={onDelete}
+            />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function TripCard({
+  trip,
+  locale,
+  copy,
+  weather,
+  today,
+  onDelete,
+}: {
+  trip: Trip;
+  locale: string;
+  copy: typeof es.dashboardPage;
+  weather?: WeatherData;
+  today: Date;
+  onDelete: (id: number) => void;
+}) {
+  const start = normalizeDate(trip.startDate);
+  const end = normalizeDate(trip.endDate);
+  const variant = getTripTemporalStatus(trip, today);
+  const daysToStart = diffDays(today, start);
+  const daysToEnd = diffDays(today, end);
+  const daysSinceEnd = diffDays(end, today);
+
+  const status =
+    variant === "current"
+      ? `${daysToEnd} ${copy.daysLeft}`
+      : variant === "upcoming"
+        ? `${copy.startsIn} ${daysToStart} ${copy.days}`
+        : `${copy.daysAgo} ${daysSinceEnd} ${copy.days}`;
+
+  return (
+    <article className="relative rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+      <button
+        onClick={() => onDelete(trip.id)}
+        className="absolute right-3 top-3 rounded-full p-1 text-zinc-400 transition hover:bg-red-50 hover:text-red-600"
+        title={copy.deleteTrip}
+        aria-label={copy.deleteTrip}
+      >
+        <X className="h-4 w-4" />
+      </button>
+
+      <Link href={`/${locale}/dashboard/trip/${trip.id}/main`} className="block">
+        <span className="mb-4 inline-flex rounded-full bg-black px-3 py-1 text-xs font-semibold text-white">
+          {status}
+        </span>
+        <h3
+          className="pr-8 text-xl font-bold text-black"
+          style={{
+            display: "-webkit-box",
+            WebkitLineClamp: 2,
+            WebkitBoxOrient: "vertical",
+            overflow: "hidden",
+            overflowWrap: "anywhere",
+          }}
+        >
+          {trip.name}
+        </h3>
+        <p className="mt-2 text-sm text-zinc-600">
+          {formatDateRange(trip, locale)}
+        </p>
+
+        <div className="mt-5 grid gap-3 text-sm text-zinc-600">
+          <InfoLine
+            icon={Users}
+            label={`${trip.travelers} ${copy.travelers}`}
+          />
+          <InfoLine
+            icon={CalendarDays}
+            label={`${copy.duration}: ${trip.durationDays} ${copy.days}`}
+          />
+          <InfoLine
+            icon={CloudSun}
+            label={
+              weather?.main?.temp !== undefined
+                ? formatWeather(weather, copy, locale)
+                : copy.weatherUnavailable
+            }
+          />
+        </div>
+
+        <span className="mt-5 inline-flex font-semibold text-black underline-offset-4 hover:underline">
+          {copy.viewTrip}
+        </span>
+      </Link>
+    </article>
+  );
+}
+
+function InputField({
+  label,
+  type,
+  value,
+  onChange,
+  min,
+  step,
+}: {
+  label: string;
+  type: string;
+  value: string;
+  onChange: (value: string) => void;
+  min?: string;
+  step?: string;
+}) {
+  return (
+    <label className="flex flex-col">
+      <span className="mb-1 text-sm font-medium">{label}</span>
+      <input
+        type={type}
+        value={value}
+        min={min}
+        step={step}
+        onChange={(e) => onChange(e.target.value)}
+        className="h-11 rounded-xl border border-zinc-300 bg-zinc-50 px-3 outline-none transition focus:border-black focus:bg-white"
+        required={type !== "number" || label.toLowerCase().includes("viaj") || label.toLowerCase().includes("travel")}
+      />
+    </label>
+  );
+}
+
+function InfoPill({
+  icon: Icon,
+  text,
+}: {
+  icon: ElementType;
+  text: string;
+}) {
+  return (
+    <div className="flex items-center gap-2 rounded-md border border-zinc-200 bg-zinc-50 px-3 py-2">
+      <Icon className="h-4 w-4 text-black" />
+      <span>{text}</span>
+    </div>
+  );
+}
+
+function InfoLine({
+  icon: Icon,
+  label,
+}: {
+  icon: ElementType;
+  label: string;
+}) {
+  return (
+    <div className="flex items-center gap-2">
+      <Icon className="h-4 w-4 text-black" />
+      <span>{label}</span>
+    </div>
+  );
+}
+
+function EmptyInline({ text }: { text: string }) {
+  return (
+    <div className="rounded-2xl border border-dashed border-zinc-300 bg-zinc-50 p-6 text-sm font-medium text-zinc-500">
+      {text}
+    </div>
+  );
+}
+
+function normalizeDate(value: string) {
+  const date = new Date(value);
+  date.setHours(0, 0, 0, 0);
+  return date;
+}
+
+function diffDays(from: Date, to: Date) {
+  return Math.max(
+    0,
+    Math.ceil((to.getTime() - from.getTime()) / (1000 * 60 * 60 * 24))
+  );
+}
+
+function byStartAsc(a: Trip, b: Trip) {
+  return new Date(a.startDate).getTime() - new Date(b.startDate).getTime();
+}
+
+function byStartDesc(a: Trip, b: Trip) {
+  return new Date(b.startDate).getTime() - new Date(a.startDate).getTime();
+}
+
+function getTripTemporalStatus(trip: Trip, today: Date) {
+  const start = normalizeDate(trip.startDate);
+  const end = normalizeDate(trip.endDate);
+  if (start <= today && end >= today) return "current";
+  if (start > today) return "upcoming";
+  return "past";
+}
+
+function filterTitle(filter: TripStatus, copy: typeof es.dashboardPage) {
+  if (filter === "current") return copy.currentTrips;
+  if (filter === "upcoming") return copy.upcomingTrips;
+  if (filter === "past") return copy.pastTrips;
+  if (filter === "risk") return copy.riskTrips;
+  return copy.allTrips;
+}
+
+function filterEmpty(filter: TripStatus, copy: typeof es.dashboardPage) {
+  if (filter === "current") return copy.noCurrentTrips;
+  if (filter === "upcoming") return copy.noUpcomingTrips;
+  if (filter === "past") return copy.noPastTrips;
+  if (filter === "risk") return copy.noRiskTrips;
+  return copy.empty;
+}
+
+function formatDateRange(trip: Trip, locale: string) {
+  const formatter = new Intl.DateTimeFormat(locale === "es" ? "es-ES" : "en-US", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+
+  return `${formatter.format(new Date(trip.startDate))} - ${formatter.format(
+    new Date(trip.endDate)
+  )}`;
+}
+
+function formatShortDate(value: string, locale: string) {
+  return new Intl.DateTimeFormat(locale === "es" ? "es-ES" : "en-US", {
+    day: "2-digit",
+    month: "short",
+  }).format(new Date(value));
+}
+
+function formatCurrency(value: number) {
+  return new Intl.NumberFormat("es-ES", {
+    style: "currency",
+    currency: "EUR",
+    maximumFractionDigits: 0,
+  }).format(Number(value) || 0);
+}
+
+function formatWeather(
+  weather: WeatherData,
+  copy: typeof es.dashboardPage,
+  locale: string
+) {
+  const description = weather.weather?.[0]?.description || copy.todayLabel;
+  const translated =
+    locale === "es" ? translateWeatherDescription(description) : description;
+
+  return `${Math.round(weather.main?.temp || 0)}C - ${capitalizeFirst(
+    translated
+  )}`;
+}
+
+function translateWeatherDescription(description: string) {
+  const normalized = description.toLowerCase();
+  const translations: Record<string, string> = {
+    "clear sky": "cielo despejado",
+    "few clouds": "pocas nubes",
+    "scattered clouds": "nubes dispersas",
+    "broken clouds": "nubes rotas",
+    "overcast clouds": "cielo cubierto",
+    "light rain": "lluvia ligera",
+    "moderate rain": "lluvia moderada",
+    "heavy intensity rain": "lluvia intensa",
+    thunderstorm: "tormenta",
+    snow: "nieve",
+    mist: "neblina",
+  };
+
+  return translations[normalized] || description;
+}
+
+function capitalizeFirst(value: string) {
+  return value.charAt(0).toUpperCase() + value.slice(1);
 }

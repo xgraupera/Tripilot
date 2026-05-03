@@ -4,7 +4,7 @@ import { SessionProvider } from "next-auth/react";
 import { useEffect, useState } from "react";
 import NavBar from "@/components/NavBar";
 import { useParams } from "next/navigation";
-import { Plus, ChevronDown, ChevronUp } from "lucide-react";
+import { AlertTriangle, Plus, ReceiptText, WalletCards, X } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -14,11 +14,13 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { confirmAction, showToast } from "@/components/ui/feedback";
 import en from "@/i18n/en.json";
 import es from "@/i18n/es.json";
 
 import { calculateForecast } from "@/lib/forecast/budgetForecast";
 import BudgetForecastCard from "@/components/BudgetForecastCard";
+import { getCategoryLabel } from "@/lib/tripCategories";
 
 interface BudgetItem {
   id?: number;
@@ -45,7 +47,8 @@ export default function BudgetPage() {
   const [filter, setFilter] = useState<string>("All");
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
 
-  const locale = params?.locale || "en";
+  const localeParam = params?.locale;
+  const locale = Array.isArray(localeParam) ? localeParam[0] : localeParam || "en";
 const t = locale === "es" ? es : en;
 
   // 🟢 Cargar budgets + gastos desde API
@@ -149,17 +152,24 @@ const deleteCategory = (index: number) => {
 
 
 
-const handleDeleteCategory = (index: number, spent: number, category: string) => {
+const handleDeleteCategory = async (index: number, spent: number, category: string) => {
   if (spent > 0) {
-    alert("⚠️ This category cannot be deleted because it already has expenses.");
+    showToast({ title: t.budgetpage.cannotDelete, variant: "warning" });
     return;
   }
-  const confirmDelete = window.confirm(`Delete category "${category}"?`);
+  const confirmDelete = await confirmAction({
+    title: t.budgetpage.deleteCategoryTitle,
+    description: `${t.budgetpage.confirmDelete} "${category}"?`,
+    confirmLabel: t.budgetpage.deleteCategory,
+    cancelLabel: t.dashboardPage.cancel,
+    variant: "danger",
+  });
   if (!confirmDelete) return;
 
   const updated = budget.filter((_, i) => i !== index);
   setBudget(updated);
   saveBudgetAuto(updated);
+  showToast({ title: t.budgetpage.categoryDeleted, variant: "success" });
 };
 
   async function saveBudget() {
@@ -176,11 +186,11 @@ const handleDeleteCategory = (index: number, spent: number, category: string) =>
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ tripId: tripIdNum, budgets: prepared }),
       });
-      if (res.ok) alert(t.budgetpage.savedOk);
-      else alert(t.budgetpage.savedError);
+      if (res.ok) showToast({ title: t.budgetpage.savedOk, variant: "success" });
+      else showToast({ title: t.budgetpage.savedError, variant: "error" });
     } catch (err) {
       console.error(err);
-      alert(t.budgetpage.serverError);
+      showToast({ title: t.budgetpage.serverError, variant: "error" });
     } finally {
       setSaving(false);
     }
@@ -213,8 +223,10 @@ const handleDeleteCategory = (index: number, spent: number, category: string) =>
       <>
       <SessionProvider>
         <NavBar tripId={tripId} />
-        <main className="p-8 text-center bg-gray-50 pt-20">
-          <p className="text-lg text-gray-600">{t.budgetpage.loading}</p>
+        <main className="min-h-screen bg-zinc-50 px-6 pt-28 text-center">
+          <p className="mx-auto max-w-md rounded-2xl border border-zinc-200 bg-white p-6 text-zinc-600 shadow-sm">
+            {t.budgetpage.loading}
+          </p>
         </main>
         </SessionProvider>
       </>
@@ -224,25 +236,53 @@ const handleDeleteCategory = (index: number, spent: number, category: string) =>
     <>
     <SessionProvider>
       <NavBar tripId={tripId} />
-      <main className="p-8 space-y-10 bg-gray-50 pt-20">
-        <h1 className="text-3xl font-bold mb-4 text-center">{t.budgetpage.title}</h1>
-        <p className="text-center text-gray-700 text-lg max-w-2xl mx-auto mt-4 mb-8 leading-relaxed">
-          {t.budgetpage.intro}
-        </p>
+      <main className="min-h-screen bg-zinc-50 px-6 pt-28 pb-16 text-black md:px-10">
+        <section className="mx-auto max-w-7xl space-y-8">
+        <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+          <div>
+            <p className="mb-2 text-sm font-semibold uppercase tracking-[0.22em] text-zinc-500">
+              Tripilot
+            </p>
+            <h1 className="text-4xl font-extrabold tracking-tight">
+              {t.budgetpage.title}
+            </h1>
+            <p className="mt-3 max-w-2xl text-lg leading-8 text-zinc-600">
+              {t.budgetpage.intro}
+            </p>
+          </div>
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <button
+              onClick={() => setCategoryModalOpen(true)}
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-zinc-300 bg-white px-4 text-sm font-semibold text-black transition hover:border-black"
+            >
+              <Plus className="h-4 w-4" /> {t.budgetpage.addCategory}
+            </button>
+            <button
+              onClick={saveBudget}
+              disabled={saving}
+              className="inline-flex h-11 items-center justify-center rounded-full bg-black px-5 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-60"
+            >
+              {saving ? t.budgetpage.saving : t.budgetpage.save}
+            </button>
+          </div>
+        </div>
 
         {/* Totales arriba */}
-        <section className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
-          <div className="bg-white p-4 rounded-xl shadow text-center">
-            <h3 className="text-sm ">{t.budgetpage.totalBudget}</h3>
-            <p className="text-2xl font-semibold text-[#001e42]">{totalBudget.toFixed(2)} €</p>
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+            <WalletCards className="mb-4 h-5 w-5 text-black" />
+            <h3 className="text-sm font-medium text-zinc-500">{t.budgetpage.totalBudget}</h3>
+            <p className="mt-1 text-2xl font-extrabold text-black">{totalBudget.toFixed(2)} EUR</p>
           </div>
-          <div className="bg-white p-4 rounded-xl shadow text-center">
-            <h3 className="text-sm ">{t.budgetpage.totalSpent}</h3>
-            <p className="text-2xl font-semibold text-[#001e42]">{totalSpent.toFixed(2)} €</p>
+          <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+            <ReceiptText className="mb-4 h-5 w-5 text-black" />
+            <h3 className="text-sm font-medium text-zinc-500">{t.budgetpage.totalSpent}</h3>
+            <p className="mt-1 text-2xl font-extrabold text-black">{totalSpent.toFixed(2)} EUR</p>
           </div>
-          <div className="bg-white p-4 rounded-xl shadow text-center">
-            <h3 className="text-sm ">{t.budgetpage.overbudget}</h3>
-            <p className="text-2xl font-semibold text-red-600">{totalOverbudget.toFixed(2)} €</p>
+          <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+            <AlertTriangle className={`mb-4 h-5 w-5 ${totalOverbudget > 0 ? "text-red-600" : "text-black"}`} />
+            <h3 className="text-sm font-medium text-zinc-500">{t.budgetpage.overbudget}</h3>
+            <p className={`mt-1 text-2xl font-extrabold ${totalOverbudget > 0 ? "text-red-600" : "text-black"}`}>{totalOverbudget.toFixed(2)} EUR</p>
           </div>
         </section>
 
@@ -250,48 +290,34 @@ const handleDeleteCategory = (index: number, spent: number, category: string) =>
   forecast={forecast}
   totalBudget={totalBudget}
   tripId={tripIdNum}
+  locale={locale === "es" ? "es" : "en"}
+  labels={t.budgetpage.forecastCard}
 />
-
+ 
 
 {/* Category Filter */}
-<div className="flex flex-wrap justify-center gap-3 mb-6">
+<div className="flex flex-wrap gap-3">
   {["All", ...categories].map((cat) => (
     <button
       key={cat}
       onClick={() => setFilter(cat)}
-      className={`px-4 py-2 rounded-full border text-sm transition ${
+      className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${
         filter === cat
-          ? "bg-[#001e42] text-white border-[#001e42]"
-          : "bg-white border-gray-300 text-gray-600 hover:bg-gray-100"
+          ? "bg-[#000000] text-white border-[#000000]"
+          : "bg-white border-zinc-300 text-zinc-600 hover:border-black"
       }`}
     >
-      {cat}
+      {cat === "All" ? t.budgetpage.all : getCategoryLabel(cat, t)}
     </button>
   ))}
 </div>
-<div className="flex justify-center">
-<button
-  onClick={() => setCategoryModalOpen(true)}
-  className="
-    bg-[#001e42] 
-    text-white 
-    px-10 py-4 
-    rounded-xl 
-    leading-none 
-    inline-flex items-center justify-center
-    hover:bg-[#DCC9A3] 
-    transition 
-    shadow-lg 
-    hover:scale-105 
-    hover:bg-[#e6d6b3]
-  "
->
-  <Plus className="mr-2 h-4 w-4" /> Add Category
-</button>
-</div>
-
         {/* Lista de presupuestos */}
-        <section className="space-y-4">
+        <section className="grid gap-4 lg:grid-cols-2">
+          {filteredBudget.length === 0 && (
+            <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-6 text-sm font-medium text-zinc-500 lg:col-span-2">
+              {t.budgetpage.empty}
+            </div>
+          )}
           {filteredBudget.map((item, i) => {
             const over = Math.max(0, (item.spent || 0) - (item.budget || 0));
             const pct = item.budget ? ((item.spent / item.budget) * 100).toFixed(1) : "0";
@@ -299,42 +325,42 @@ const handleDeleteCategory = (index: number, spent: number, category: string) =>
             return (
               <div
                 key={i}
-                className="bg-white p-5 rounded-xl shadow-md transition hover:shadow-lg"
+                className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
               >
                 <div className="flex justify-between items-center mb-3 flex-wrap gap-2">
-                  <h2 className="font-semibold text-lg">{item.category}</h2> 
+                  <h2 className="text-lg font-bold text-black">{getCategoryLabel(item.category, t)}</h2> 
                  
                   <button
                     onClick={() => handleDeleteCategory(i, item.spent, item.category)}
 
                     disabled={item.spent > 0}
-                    className={` ${
+                    className={`rounded-md p-1 text-[0px] transition ${
                       item.spent > 0
-                        ? "text-gray-400 opacity-80 group-hover:opacity-100 cursor-not-allowed"
-                        : "text-red-500 hover:text-red-600 opacity-80 group-hover:opacity-100"
+                        ? "cursor-not-allowed text-zinc-300"
+                        : "text-zinc-400 hover:bg-red-50 hover:text-red-600"
                     }`}
                   >
-                    ✕
+                    <X className="h-4 w-4" />
                   </button>
 
                   
                 </div>
  <div className="flex justify-between items-center mb-3 flex-wrap gap-2">
-<p className="text-xs text-gray-500">
-  {item.type === "fixed" && "Fixed cost"}
-  {item.type === "variable" && "Variable cost"}
-  {item.type === "mixed" && "Mixed cost"}
+<p className="rounded-full bg-zinc-100 px-3 py-1 text-xs font-semibold text-zinc-600">
+  {item.type === "fixed" && t.budgetpage.fixedCost}
+  {item.type === "variable" && t.budgetpage.variableCost}
+  {item.type === "mixed" && t.budgetpage.mixedCost}
 </p>
 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center mb-3">
                   <div>
-                    <label>{t.budgetpage.budgetLabel}</label>
+                    <label className="text-sm font-medium text-zinc-700">{t.budgetpage.budgetLabel}</label>
                     <input
   type="number"
   min="0"
   step="0.01"
-  className="w-full border border-gray-200 rounded-lg p-2 mt-1"
+  className="mt-1 h-11 w-full rounded-xl border border-zinc-300 bg-zinc-50 px-3 outline-none transition focus:border-black focus:bg-white"
   value={item.budget || ""}
   onChange={(e) => {
   const val = e.target.value;
@@ -360,22 +386,22 @@ const handleDeleteCategory = (index: number, spent: number, category: string) =>
 
                   </div>
                   <div>
-                    <label >{t.budgetpage.spentLabel}</label>
+                    <label className="text-sm font-medium text-zinc-700">{t.budgetpage.spentLabel}</label>
                     <input
                       type="number"
                       readOnly
-                      className="w-full border border-gray-200 rounded-lg p-2 mt-1 bg-gray-100 cursor-not-allowed"
+                      className="mt-1 h-11 w-full cursor-not-allowed rounded-xl border border-zinc-200 bg-zinc-100 px-3 text-zinc-600"
                       value={item.spent?.toFixed(2) || "0.00"}
                     />
                   </div>
                   <div>
-                    <label >{t.budgetpage.overbudgetLabel}</label>
+                    <label className="text-sm font-medium text-zinc-700">{t.budgetpage.overbudgetLabel}</label>
                     <input
                       type="number"
                       readOnly
                   
-                      className={`w-full border border-gray-200 rounded-lg p-2 mt-1 bg-gray-100 cursor-not-allowed ${
-                        over > 0 ? "text-red-600" : "text-gray-700"
+                      className={`mt-1 h-11 w-full cursor-not-allowed rounded-xl border border-zinc-200 bg-zinc-100 px-3 ${
+                        over > 0 ? "text-red-600" : "text-black"
                       }`}
                       value={over.toFixed(2) || "0.00"}
                     />
@@ -389,12 +415,12 @@ const handleDeleteCategory = (index: number, spent: number, category: string) =>
                 <div className="mt-2">
                   <div className="flex justify-between text-sm  mb-1">
                     <span>{pct}% {t.budgetpage.used}</span>
-                    <span>{item.budget ? ((item.budget - item.spent).toFixed(2)) : "0"} € {t.budgetpage.left}</span>
+                    <span>{item.budget ? ((item.budget - item.spent).toFixed(2)) : "0"} EUR {t.budgetpage.left}</span>
                   </div>
-                  <div className="w-full border border-gray-200 bg-gray-200 rounded-full h-3">
+                  <div className="h-2 w-full rounded-full bg-zinc-200">
                     <div
-                      className={`h-3 rounded-full ${
-                        Number(pct) > 100 ? "bg-red-500" : "bg-[#001e42]"
+                      className={`h-2 rounded-full ${
+                        Number(pct) > 100 ? "bg-red-500" : "bg-[#000000]"
                       }`}
                       style={{ width: `${Math.min(Number(pct), 100)}%` }}
                     ></div>
@@ -402,10 +428,11 @@ const handleDeleteCategory = (index: number, spent: number, category: string) =>
                 </div>
 
                 {forecast.categories.find(c => c.category === item.category)?.dailyAllowance && (
-  <p className="text-xs text-blue-600 mt-2">
-    You can spend up to{" "}
-    {forecast.categories.find(c => c.category === item.category)?.dailyAllowance?.toFixed(2)} €
-    per day
+  <p className="text-xs text-black mt-2">
+    {t.budgetpage.dailyAllowance.replace(
+      "{{amount}}",
+      `${forecast.categories.find(c => c.category === item.category)?.dailyAllowance?.toFixed(2)} EUR`
+    )}
   </p>
 )}
 
@@ -416,73 +443,55 @@ const handleDeleteCategory = (index: number, spent: number, category: string) =>
 
         {/* Añadir nueva categoría */}
         
-  {/*
-        <div className="mt-10 flex flex-col sm:flex-row gap-3">
-          
-          <input
-            type="text"
-            placeholder={t.budgetpage.newCategoryPlaceholder}
-            value={newCategory}
-            onChange={(e) => setNewCategory(e.target.value)}
-            className="border p-2 rounded-lg flex-1"
-          />
-          <button
-            onClick={addCategory}
-            className="bg-[#001e42] text-white px-6 py-2 rounded-lg hover:bg-[#DCC9A3] transition"
-          >
-            {t.budgetpage.addCategory}
-          </button>
-        </div>
- */}
         {/* Botón guardar */}
-        <div className="mt-6">
+        <div>
           <button
             onClick={saveBudget}
             disabled={saving}
-            className="w-full bg-[#001e42] text-white py-2 rounded-lg hover:bg-[#DCC9A3] transition"
+            className="h-11 w-full rounded-full bg-black font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-60"
           >
             {saving ? t.budgetpage.saving : t.budgetpage.save}
           </button>
         </div>
 
         <Dialog open={categoryModalOpen} onOpenChange={setCategoryModalOpen}>
-  <DialogContent className="sm:max-w-md rounded-2xl bg-white">
-    <DialogHeader className="text-center">
-      <DialogTitle className="text-lg font-semibold text-[#001e42]">
-        Add Category
+  <DialogContent className="w-[92vw] rounded-3xl border border-zinc-200 bg-white p-6 shadow-2xl sm:max-w-md">
+    <DialogHeader className="border-b border-zinc-100 pb-4">
+      <DialogTitle className="text-2xl font-extrabold text-black">
+        {t.budgetpage.addCategoryTitle}
       </DialogTitle>
     </DialogHeader>
 
     <div className="space-y-4 mt-3">
       {/* Category name */}
       <div>
-        <label className="text-sm">Category name</label>
+        <label className="text-sm font-medium text-zinc-700">{t.budgetpage.categoryName}</label>
         <Input
-          placeholder="e.g. Flights"
+          placeholder={t.budgetpage.categoryNamePlaceholder}
           value={newCategory}
           onChange={(e) => setNewCategory(e.target.value)}
-          className="rounded-xl"
+          className="h-11 rounded-xl border-zinc-300 bg-zinc-50 focus:border-black focus:bg-white"
         />
       </div>
 
       {/* Category type */}
       <div>
-        <label className="text-sm mb-1 block">Category type</label>
+        <label className="mb-1 block text-sm font-medium text-zinc-700">{t.budgetpage.categoryType}</label>
         <select
           value={newCategoryType}
           onChange={(e) =>
             setNewCategoryType(e.target.value as any)
           }
-          className="w-full border rounded-xl p-2 bg-gray-50"
+          className="h-11 w-full rounded-xl border border-zinc-300 bg-zinc-50 px-3 outline-none transition focus:border-black focus:bg-white"
         >
           <option value="fixed">
-            Fixed — known cost, won’t change
+            {t.budgetpage.fixedOption}
           </option>
           <option value="variable">
-            Variable — depends on daily spending
+            {t.budgetpage.variableOption}
           </option>
           <option value="mixed">
-            Mixed — fixed + variable
+            {t.budgetpage.mixedOption}
           </option>
         </select>
       </div>
@@ -493,23 +502,23 @@ const handleDeleteCategory = (index: number, spent: number, category: string) =>
         onClick={handleAddCategory}
         className="
     w-full
-    bg-[#001e42]
+    bg-black
     text-white
     py-2.5
-    rounded-lg
+    rounded-full
     font-medium
-    hover:bg-[#DCC9A3]
-    hover:text-[#001e42]
+    hover:bg-zinc-800
     transition
   "
       >
-        Add Category
+        {t.budgetpage.addCategory}
       </Button>
     </DialogFooter>
   </DialogContent>
 </Dialog>
 
 
+        </section>
       </main>
       </SessionProvider>
     </>

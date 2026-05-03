@@ -5,6 +5,7 @@ import { SessionProvider } from "next-auth/react";
 import en from "@/i18n/en.json";
 import es from "@/i18n/es.json";
 import { useParams } from "next/navigation";
+import { showToast } from "@/components/ui/feedback";
 
 const handleSubmit = async (e: React.FormEvent) => {
   e.preventDefault();
@@ -22,7 +23,10 @@ const handleSubmit = async (e: React.FormEvent) => {
   });
 
   const data = await res.json();
-  alert(data.message || data.error);
+  showToast({
+    title: data.message || data.error,
+    variant: res.ok ? "success" : "error",
+  });
   form.reset();
 };
 
@@ -56,7 +60,7 @@ const t = locale === "es" ? es : en;
   <label >{t.contactpage.message}</label>
   <textarea name="message" className="w-full border border-gray-200  p-2 rounded-lg h-32" required placeholder={t.contactpage.messagePlaceholder}/>
 
-  <button className="w-full bg-[#001e42] text-white py-2 rounded-lg hover:bg-[#DCC9A3] transition">
+  <button className="w-full bg-[#000000] text-white py-2 rounded-lg hover:bg-[#e5e5e5] transition">
     {t.contactpage.send}
   </button>
 </form>
@@ -64,7 +68,7 @@ const t = locale === "es" ? es : en;
 
         <p className="text-sm text-gray-500">
           {t.contactpage.direct}{" "}
-          <a href="mailto:tripilotapp@gmail.com" className="text-[#001e42] font-medium underline">
+          <a href="mailto:tripilotapp@gmail.com" className="text-[#000000] font-medium underline">
             tripilotapp@gmail.com
           </a>
         </p>

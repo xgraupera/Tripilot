@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import NavBar from "@/components/NavBar";
 import { PieChart, Pie, Cell, Tooltip, Legend } from "recharts";
-import { Plus, Trash2, ChevronDown, ChevronUp } from "lucide-react";
+import { Plus, X, ChevronDown, ChevronUp } from "lucide-react";
 import { useParams } from "next/navigation";
 import {
   Dialog,
@@ -14,9 +14,11 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { confirmAction, showToast } from "@/components/ui/feedback";
 import { SessionProvider } from "next-auth/react";
 import en from "@/i18n/en.json";
 import es from "@/i18n/es.json";
+import { getCategoryLabel } from "@/lib/tripCategories";
 
 
 
@@ -47,7 +49,8 @@ export default function ExpensesPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
-    const locale = params?.locale || "en";
+    const localeParam = params?.locale;
+    const locale = Array.isArray(localeParam) ? localeParam[0] : localeParam || "en";
 const t = locale === "es" ? es : en;
   
   const [filter, setFilter] = useState<string>("All");
@@ -63,9 +66,14 @@ const t = locale === "es" ? es : en;
     doNotSplit: false,
     amountPerTraveler: 0,
   });
-  // ✏️ Estados para editar un gasto existente
+  // âœï¸ Estados para editar un gasto existente
 const [editModalOpen, setEditModalOpen] = useState(false);
 const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("addExpense") === "1") setModalOpen(true);
+  }, []);
 
 
 const loadData = async () => {
@@ -82,22 +90,10 @@ const loadData = async () => {
 
     if (tripData?.travelers) setNumTravelers(tripData.travelers);
 
-    const defaultCats = [
-      "Flights",
-      "Accommodation",
-      "Internal Transport",
-      "Insurance",
-      "Visa",
-      "Activities",
-      "Meals",
-      "SIM",
-      "Others",
-    ];
-
     const budgetCats =
       Array.isArray(budData) && budData.length > 0
         ? budData.map((b) => b.category)
-        : defaultCats;
+        : ["Others"];
 
     if (!budgetCats.includes("Others")) budgetCats.push("Others");
     setCategories(budgetCats);
@@ -124,7 +120,7 @@ const loadData = async () => {
 };
 
 
-  // 🟢 Load user (NextAuth)
+  // ðŸŸ¢ Load user (NextAuth)
   useEffect(() => {
     const fetchUser = async () => {
       const res = await fetch("/api/auth/session");
@@ -134,7 +130,7 @@ const loadData = async () => {
     fetchUser();
   }, []);
 
-  // 🟢 Load trip info + expenses + budget
+  // ðŸŸ¢ Load trip info + expenses + budget
   useEffect(() => {
     const loadData = async () => {
       try {
@@ -150,22 +146,10 @@ const loadData = async () => {
 
         if (tripData?.travelers) setNumTravelers(tripData.travelers);
 
-        const defaultCats = [
-          "Flights",
-          "Accommodation",
-          "Internal Transport",
-          "Insurance",
-          "Visa",
-          "Activities",
-          "Meals",
-          "SIM",
-          "Others",
-        ];
-
         const budgetCats =
           Array.isArray(budData) && budData.length > 0
             ? budData.map((b) => b.category)
-            : defaultCats;
+            : ["Others"];
 
         if (!budgetCats.includes("Others")) budgetCats.push("Others");
         setCategories(budgetCats);
@@ -191,7 +175,7 @@ const loadData = async () => {
     loadData();
   }, [tripId, userId]);
 
-  // 🧮 Recalculate per traveler
+  // ðŸ§® Recalculate per traveler
   useEffect(() => {
     setExpenses((prev) =>
       prev.map((e) => ({
@@ -205,7 +189,7 @@ const loadData = async () => {
 
 
 const saveSingleExpense = async (expense: Expense) => {
-  if (!expense.id) return; // 👈 CLAVE
+  if (!expense.id) return; // ðŸ‘ˆ CLAVE
 
   try {
     const res = await fetch("/api/expenses", {
@@ -219,10 +203,10 @@ const saveSingleExpense = async (expense: Expense) => {
 
     if (!res.ok) {
       const result = await res.json();
-      alert(t.errors.deleteExpense + result.error);
+      showToast({ title: t.errors.deleteExpense + result.error, variant: "error" });
     }
   } catch {
-    alert(t.errors.updateExpense);
+    showToast({ title: t.errors.updateExpense, variant: "error" });
   }
 };
 
@@ -232,14 +216,14 @@ const saveSingleExpense = async (expense: Expense) => {
   const d = new Date(dateStr);
   const localeCode = locale === "es" ? "es-ES" : "en-GB";
   return d.toLocaleDateString(localeCode, {
-    weekday: "short", // Wed / Mié
+    weekday: "short", // Wed / MiÃ©
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
   });
 };
 
-  // 💾 Save
+  // ðŸ’¾ Save
   {/* 
   const saveExpenses = async () => {
     const uniquePaidBy = new Set(
@@ -248,8 +232,8 @@ const saveSingleExpense = async (expense: Expense) => {
         .filter((p) => p && p.toLowerCase() !== "split")
     );
     if (uniquePaidBy.size > numTravelers) {
-      alert(
-        `❌ Error: More unique "Paid By" names (${uniquePaidBy.size}) than travelers (${numTravelers}).`
+      void (
+        `âŒ Error: More unique "Paid By" names (${uniquePaidBy.size}) than travelers (${numTravelers}).`
       );
       return;
     }
@@ -262,11 +246,11 @@ const saveSingleExpense = async (expense: Expense) => {
         body: JSON.stringify({ tripId: Number(tripId), userId, expenses }),
       });
       const result = await res.json();
-      if (res.ok) alert("✅ Expenses saved successfully!");
-      else alert("❌ Error: " + result.error);
+      if (res.ok) void ("saved");
+      else void (result.error);
     } catch (err) {
       console.error(err);
-      alert("❌ Network error");
+      void ("network error");
     } finally {
       setSaving(false);
     }
@@ -274,7 +258,7 @@ const saveSingleExpense = async (expense: Expense) => {
 
 */}
 const saveExpenses = async () => {
-  alert("{t.alerts.expensesSaved}");
+  showToast({ title: t.success.expensesSaved, variant: "success" });
   await loadData(); // opcional: re-sync con backend
 };
 
@@ -282,10 +266,10 @@ const saveExpenses = async () => {
 
 
 
-  // ➕ Add expense (via modal)
+  // âž• Add expense (via modal)
 const handleAddExpense = async () => {
   if (!userId) {
-    alert(t.alerts.waitingUser);
+    showToast({ title: t.alerts.waitingUser, variant: "info" });
     return;
   }
 
@@ -301,7 +285,7 @@ const handleAddExpense = async () => {
     : newExpense.amount / (numTravelers || 1),
 };
 
-  // 1️⃣ crear ID temporal
+  // 1ï¸âƒ£ crear ID temporal
   const tempId = crypto.randomUUID();
 
   const optimisticExpense: Expense = {
@@ -309,12 +293,12 @@ const handleAddExpense = async () => {
     tempId,
   };
 
-  // 2️⃣ mostrar inmediatamente
+  // 2ï¸âƒ£ mostrar inmediatamente
   setExpenses((prev) => [...prev, optimisticExpense]);
   setModalOpen(false);
 
   try {
-    // 3️⃣ enviar al backend
+    // 3ï¸âƒ£ enviar al backend
     const res = await fetch("/api/expenses", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -329,7 +313,7 @@ const handleAddExpense = async () => {
 
    const saved = data.expenses[0];
 
-    // 4️⃣ reemplazar temp por real
+    // 4ï¸âƒ£ reemplazar temp por real
     const normalizedSaved: Expense = {
   ...saved,
   id: String(saved.id),
@@ -344,7 +328,7 @@ setExpenses((prev) =>
 );
   } catch (err) {
     console.error(err);
-    alert(t.errors.saveExpense);
+    showToast({ title: t.errors.saveExpense, variant: "error" });
 
     // rollback
     setExpenses((prev) => prev.filter((e) => e.tempId !== tempId));
@@ -375,7 +359,14 @@ const deleteExpense = async (index: number) => {
     return;
   }
 
-  if (!window.confirm(t.alerts.confirmDelete)) return;
+  const confirmed = await confirmAction({
+    title: t.expensespage.deleteExpenseTitle,
+    description: t.alerts.confirmDelete,
+    confirmLabel: t.expensespage.deleteExpense,
+    cancelLabel: t.dashboardPage.cancel,
+    variant: "danger",
+  });
+  if (!confirmed) return;
 
   try {
     // eliminar del backend
@@ -386,7 +377,10 @@ const deleteExpense = async (index: number) => {
     const result = await res.json();
 
     if (!res.ok) {
-      alert("❌ Error deleting expense: " + result.error);
+      showToast({
+        title: t.errors.deleteExpense.replace("{{error}}", result.error || ""),
+        variant: "error",
+      });
       return;
     }
 
@@ -395,12 +389,12 @@ const deleteExpense = async (index: number) => {
 
   } catch (err) {
     console.error(err);
-    alert("❌ Network error deleting expense");
+    showToast({ title: t.errors.network, variant: "error" });
   }
 };
 
 
-  // 🗓️ Group by date
+  // ðŸ—“ï¸ Group by date
   const grouped = expenses.reduce((acc, e) => {
     if (!acc[e.date]) acc[e.date] = [];
     acc[e.date].push(e);
@@ -418,7 +412,7 @@ const sortedExpenses = [...filteredExpenses].sort((a, b) => {
   if (a.date !== b.date) {
     return a.date < b.date ? 1 : -1;
   }
-  // dentro de la misma fecha → createdAt
+  // dentro de la misma fecha â†’ createdAt
   return (b.createdAt || 0) - (a.createdAt || 0);
 });
 
@@ -431,9 +425,9 @@ const sortedExpenses = [...filteredExpenses].sort((a, b) => {
 
 
   const colors = [
-    "#001e42",
-    "#DCC9A3",
-    "#025fd1",
+    "#000000",
+    "#e5e5e5",
+    "#000000",
     "#EAEAEA",
     "#BF6B63",
     "#F6A89E",
@@ -472,8 +466,10 @@ const sortedExpenses = [...filteredExpenses].sort((a, b) => {
       <>
       <SessionProvider>
         <NavBar tripId={tripId} />
-        <main className="p-8 text-center bg-gray-50 pt-20">
-          <p className="text-lg text-gray-600">{t.loading.tripInfo}</p>
+
+            <main className="min-h-screen bg-zinc-50 px-6 pt-28 text-center">
+          <p className="mx-auto max-w-md rounded-2xl border border-zinc-200 bg-white p-6 text-zinc-600 shadow-sm">
+            {t.loading.tripInfo}</p>
         </main>
         </SessionProvider>
       </>
@@ -483,90 +479,84 @@ const sortedExpenses = [...filteredExpenses].sort((a, b) => {
     <>
     <SessionProvider>
       <NavBar tripId={tripId} />
-      <main className="p-8 space-y-10 bg-gray-50 pt-20">
-        <h1 className="text-3xl font-bold mb-4 text-center">💳 Expenses Log</h1>
-        <p className="text-center text-gray-700 text-lg max-w-2xl mx-auto mt-4 mb-8 leading-relaxed">
-  Your journey, your numbers.  
-  Log your daily expenses and see how they align with your planned budget.
-</p>
+      <main className="min-h-screen bg-zinc-50 px-6 pt-28 pb-16 text-black md:px-10">
+        <section className="mx-auto max-w-7xl space-y-8">
+          <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+            <div>
+              <p className="mb-2 text-sm font-semibold uppercase tracking-[0.22em] text-zinc-500">Tripilot</p>
+              <h1 className="text-4xl font-extrabold tracking-tight">{t.expensespage.title}</h1>
+              <p className="mt-3 max-w-2xl text-lg leading-8 text-zinc-600">
+                {t.expensespage.intro}
+              </p>
+            </div>
+            <button
+              onClick={() => setModalOpen(true)}
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-black px-5 text-sm font-semibold text-white transition hover:bg-zinc-800"
+            >
+              <Plus className="h-4 w-4" /> {t.expensespage.addExpense}
+            </button>
+          </div>
 
         {/* Category Filter */}
-        <div className="flex flex-wrap justify-center gap-3 mb-6">
+        <div className="flex flex-wrap gap-3">
   {["All", ...usedCategories].map((cat) => (
     <button
       key={cat}
       onClick={() => setFilter(cat)}
-      className={`px-4 py-2 rounded-full border text-sm transition ${
+      className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${
         filter === cat
-          ? "bg-[#001e42] text-white border-[#001e42]"
-          : "bg-white border-gray-300 text-gray-600 hover:bg-gray-100"
+          ? "border-black bg-black text-white"
+          : "border-zinc-300 bg-white text-zinc-600 hover:border-black"
       }`}
     >
-      {cat}
+      {cat === "All" ? t.expensespage.all : getCategoryLabel(cat, t)}
     </button>
   ))}
 </div>
 
 
-        {/* Add Expense Button */}
-        <div className="flex justify-center">
-          <button
-            onClick={() => setModalOpen(true)}
-            className="
-    bg-[#001e42] 
-    text-white 
-    px-10 py-4 
-    rounded-xl 
-    leading-none 
-    inline-flex items-center justify-center
-    hover:bg-[#DCC9A3] 
-    transition 
-    shadow-lg 
-    hover:scale-105 
-    hover:bg-[#e6d6b3]
-  "
-          >
-            <Plus className="mr-2 h-4 w-4" /> Add Expense
-          </button>
-        </div>
-
         {/* Expense Cards by Date */}
         <div className="space-y-8 mt-8">
+          {Object.keys(groupedFiltered).length === 0 && (
+            <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-6 text-sm font-medium text-zinc-500">
+              {t.expensespage.empty}
+            </div>
+          )}
           {Object.entries(groupedFiltered)
             .sort(([a], [b]) => (a < b ? 1 : -1))
             .map(([date, list]) => {
               const total = list.reduce((s, e) => s + e.amount, 0);
               return (
                 <div key={date}>
-                 <h3 className="text-xl font-semibold mb-3 text-[#001e42]">
-  {formatExpenseDate(date)} — {total.toFixed(2)}€
+                 <h3 className="text-xl font-semibold mb-3 text-[#000000]">
+  {formatExpenseDate(date)} - {total.toFixed(2)} EUR
 </h3>
 
-                  <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {list.map((e, i) => {
                       const index = expenses.indexOf(e);
                       const isExpanded = expanded === index;
                       return (
                         <div
                           key={index}
-                          className="relative bg-white p-5 rounded-xl shadow-md transition hover:shadow-lg"
+                          className="relative rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
                         >
                           <div className="flex justify-between items-center">
                             <div>
                               <h4 className="font-bold text-lg">
                                 
-                                {e.description || "No description"}
+                                {e.description || t.expensespage.noDescription}
                               </h4>
                               <p>
-                                {e.amount}€ | {e.category}
+                                {e.amount} EUR | {getCategoryLabel(e.category, t)}
                               </p>
                             </div>
                             <button
                     onClick={() => deleteExpense(index)}
-                    className="absolute top-3 right-3.5 text-red-500 hover:text-red-700 transition opacity-80 group-hover:opacity-100"
+                    className="absolute right-3 top-3 rounded-full p-1 text-zinc-400 transition hover:bg-red-50 hover:text-red-600"
                     title="Delete Expense"
                   >
-                    ✕
+                    <X className="h-4 w-4" />
                   </button>
                   
                             <div
@@ -590,20 +580,20 @@ const sortedExpenses = [...filteredExpenses].sort((a, b) => {
                                 className="mt-3 text-sm space-y-1"
                               >
                                 <p>
-                                  <strong>City/Place:</strong> {e.place || "-"}
+                                  <strong>{t.expensespage.cityPlace}:</strong> {e.place || "-"}
                                 </p>
                                 <p>
-                                  <strong>Paid by:</strong> {e.paidBy || "-"}
+                                  <strong>{t.expensespage.paidBy}:</strong> {e.paidBy || "-"}
                                 </p>
                                 <p>
-                                  <strong>Split:</strong>{" "}
+                                  <strong>{t.expensespage.split}:</strong>{" "}
                                   {e.doNotSplit
-                                    ? "No (individual)"
-                                    : `Yes (${numTravelers} travelers)`}
+                                    ? t.expensespage.individual
+                                    : t.expensespage.splitYes.replace("{{travelers}}", String(numTravelers))}
                                 </p>
                                 <p>
-                                  <strong>Per traveler:</strong>{" "}
-                                  {e.amountPerTraveler.toFixed(2)}€
+                                  <strong>{t.expensespage.amountPerTraveler}:</strong>{" "}
+                                  {e.amountPerTraveler.toFixed(2)} EUR
                                 </p>
                                       <div className="pt-3">
         <Button
@@ -611,9 +601,9 @@ const sortedExpenses = [...filteredExpenses].sort((a, b) => {
             setEditingExpense(e);
             setEditModalOpen(true);
           }}
-          className="w-full bg-[#001e42] text-white hover:bg-[#DCC9A3] transition"
+          className="w-full rounded-full bg-black text-white hover:bg-zinc-800"
         >
-          Edit Expense
+          {t.expensespage.editExpense}
         </Button>
       </div>
                               </div>
@@ -633,50 +623,51 @@ const sortedExpenses = [...filteredExpenses].sort((a, b) => {
           <Button
             onClick={saveExpenses}
             disabled={saving}
-            className="w-full bg-[#001e42] text-white py-2 rounded-lg hover:bg-[#DCC9A3] transition"
+            className="h-11 w-full rounded-full bg-black text-white hover:bg-zinc-800"
           >
-            {saving ? "Saving..." : "Save Expenses"}
+            {saving ? t.expensespage.saving : t.expensespage.saveExpenses}
           </Button>
         </div>
+        </section>
 
         {/* Modal for Adding Expense */}
 <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-  <DialogContent className="sm:max-w-md rounded-2xl shadow-xl bg-white">
-    <DialogHeader className="text-center space-y-2">
-      <DialogTitle className="text-lg font-semibold text-[#001e42]">
-        Add New Expense
+  <DialogContent className="w-[92vw] rounded-3xl border border-zinc-200 bg-white p-6 shadow-2xl sm:max-w-md">
+    <DialogHeader className="border-b border-zinc-100 pb-4">
+      <DialogTitle className="text-2xl font-extrabold text-black">
+        {t.expensespage.addExpenseTitle}
       </DialogTitle>
       
     </DialogHeader>
 
     <div className="space-y-3 mt-2">
       <select
-        className="w-full border rounded-xl p-2 bg-gray-50 focus:outline-none focus:ring-2 focus:ring-[#DCC9A3]"
+        className="h-11 w-full rounded-xl border border-zinc-300 bg-zinc-50 px-3 outline-none transition focus:border-black focus:bg-white"
         value={newExpense.category}
         onChange={(e) =>
           setNewExpense({ ...newExpense, category: e.target.value })
         }
       >
         {categories.map((c) => (
-          <option key={c}>{c}</option>
+          <option key={c} value={c}>{getCategoryLabel(c, t)}</option>
         ))}
       </select>
       <div className="flex flex-col space-y-1">
-      <label className="text-sm">Description</label>
+      <label className="text-sm">{t.expensespage.description}</label>
       <Input
-        placeholder="Description"
+        placeholder={t.expensespage.description}
         value={newExpense.description}
         onChange={(e) =>
           setNewExpense({ ...newExpense, description: e.target.value })
         }
-        className="rounded-xl"
+        className="h-11 rounded-xl border-zinc-300 bg-zinc-50 focus:border-black focus:bg-white"
       />
       </div>
       <div className="flex flex-col space-y-1">
-      <label className="text-sm">Amount (€)</label>
+      <label className="text-sm">{t.expensespage.amount} (EUR)</label>
       <Input
         type="number"
-        placeholder="Amount (€)"
+        placeholder={`${t.expensespage.amount} (EUR)`}
         value={newExpense.amount || ""}
         onChange={(e) =>
           setNewExpense({
@@ -684,40 +675,40 @@ const sortedExpenses = [...filteredExpenses].sort((a, b) => {
             amount: Number(e.target.value) || 0,
           })
         }
-        className="rounded-xl"
+        className="h-11 rounded-xl border-zinc-300 bg-zinc-50 focus:border-black focus:bg-white"
       />
       </div>
       <div className="flex flex-col space-y-1">
-      <label className="text-sm">Expense Date</label>
+      <label className="text-sm">{t.expensespage.expenseDate}</label>
       <Input
         type="date"
         value={newExpense.date}
         onChange={(e) =>
           setNewExpense({ ...newExpense, date: e.target.value })
         }
-        className="rounded-xl"
+        className="h-11 rounded-xl border-zinc-300 bg-zinc-50 focus:border-black focus:bg-white"
       />
       </div>
       <div className="flex flex-col space-y-1">
-      <label className="text-sm">City/Place</label>
+      <label className="text-sm">{t.expensespage.cityPlace}</label>
       <Input
         placeholder="City / Place"
         value={newExpense.place}
         onChange={(e) =>
           setNewExpense({ ...newExpense, place: e.target.value })
         }
-        className="rounded-xl"
+        className="h-11 rounded-xl border-zinc-300 bg-zinc-50 focus:border-black focus:bg-white"
       />
       </div>
       <div className="flex flex-col space-y-1">
-      <label className="text-sm">Paid by</label>
+      <label className="text-sm">{t.expensespage.paidBy}</label>
       <Input
         placeholder="Paid By"
         value={newExpense.paidBy}
         onChange={(e) =>
           setNewExpense({ ...newExpense, paidBy: e.target.value })
         }
-        className="rounded-xl"
+        className="h-11 rounded-xl border-zinc-300 bg-zinc-50 focus:border-black focus:bg-white"
       />
       </div>
       <label className="flex items-center gap-2 text-sm text-gray-600 pt-1">
@@ -730,9 +721,9 @@ const sortedExpenses = [...filteredExpenses].sort((a, b) => {
               doNotSplit: e.target.checked,
             })
           }
-          className="accent-[#001e42] w-4 h-4"
+          className="accent-[#000000] w-4 h-4"
         />
-        Do not split this expense
+        {t.expensespage.doNotSplit}
       </label>
     </div>
 
@@ -741,17 +732,16 @@ const sortedExpenses = [...filteredExpenses].sort((a, b) => {
         onClick={handleAddExpense}
         className="
     w-full
-    bg-[#001e42]
+    bg-black
     text-white
     py-2.5
-    rounded-lg
+    rounded-full
     font-medium
-    hover:bg-[#DCC9A3]
-    hover:text-[#001e42]
+    hover:bg-zinc-800
     transition
   "
       >
-        Add Expense
+        {t.expensespage.addExpense}
       </Button>
     </DialogFooter>
   </DialogContent>
@@ -760,15 +750,15 @@ const sortedExpenses = [...filteredExpenses].sort((a, b) => {
         {/* Modal for Editing Expense */}
 <Dialog open={editModalOpen} onOpenChange={setEditModalOpen}>
 
-  <DialogContent className="sm:max-w-md rounded-2xl shadow-xl bg-white">
-    <DialogHeader className="text-center space-y-2">
-      <DialogTitle className="text-lg font-semibold text-[#001e42]">Edit Expense</DialogTitle>
+  <DialogContent className="w-[92vw] rounded-3xl border border-zinc-200 bg-white p-6 shadow-2xl sm:max-w-md">
+    <DialogHeader className="border-b border-zinc-100 pb-4">
+      <DialogTitle className="text-2xl font-extrabold text-black">{t.expensespage.editExpenseTitle}</DialogTitle>
     </DialogHeader>
     {editingExpense && (
       <div className="space-y-3 mt-2">
 
 <select
-        className="w-full border rounded-xl p-2 bg-gray-50 focus:outline-none focus:ring-2 focus:ring-[#DCC9A3]"
+        className="h-11 w-full rounded-xl border border-zinc-300 bg-zinc-50 px-3 outline-none transition focus:border-black focus:bg-white"
         value={editingExpense.category}
         onChange={(e) =>
             setEditingExpense({
@@ -778,15 +768,15 @@ const sortedExpenses = [...filteredExpenses].sort((a, b) => {
           }
       >
         {categories.map((c) => (
-            <option key={c}>{c}</option>
+            <option key={c} value={c}>{getCategoryLabel(c, t)}</option>
           ))}
       </select>
 
 <div className="flex flex-col space-y-1">
 
-        <label className="text-sm">Description</label>
+        <label className="text-sm">{t.expensespage.description}</label>
         <Input
-          placeholder="Description"
+          placeholder={t.expensespage.description}
           value={editingExpense.description}
           onChange={(e) =>
             setEditingExpense({
@@ -794,15 +784,15 @@ const sortedExpenses = [...filteredExpenses].sort((a, b) => {
               description: e.target.value,
             })
           }
-          className="rounded-xl"
+          className="h-11 rounded-xl border-zinc-300 bg-zinc-50 focus:border-black focus:bg-white"
         />
         </div>
 <div className="flex flex-col space-y-1">
 
-<label className="text-sm">Amount (€)</label>
+<label className="text-sm">{t.expensespage.amount} (EUR)</label>
         <Input
           type="number"
-          placeholder="Amount (€)"
+          placeholder={`${t.expensespage.amount} (EUR)`}
           value={editingExpense.amount}
           onChange={(e) =>
             setEditingExpense({
@@ -810,40 +800,40 @@ const sortedExpenses = [...filteredExpenses].sort((a, b) => {
               amount: Number(e.target.value) || 0,
             })
           }
-          className="rounded-xl"
+          className="h-11 rounded-xl border-zinc-300 bg-zinc-50 focus:border-black focus:bg-white"
         />
         </div>
 <div className="flex flex-col space-y-1">
-        <label className="text-sm">Expense Date</label>
+        <label className="text-sm">{t.expensespage.expenseDate}</label>
         <Input
           type="date"
           value={editingExpense.date}
           onChange={(e) =>
             setEditingExpense({ ...editingExpense, date: e.target.value })
           }
-          className="rounded-xl"
+          className="h-11 rounded-xl border-zinc-300 bg-zinc-50 focus:border-black focus:bg-white"
         />
         </div>
         <div className="flex flex-col space-y-1">
-        <label className="text-sm">City/Place</label>
+        <label className="text-sm">{t.expensespage.cityPlace}</label>
                 <Input
           placeholder="City / Place"
           value={editingExpense.place}
           onChange={(e) =>
             setEditingExpense({ ...editingExpense, place: e.target.value })
           }
-          className="rounded-xl"
+          className="h-11 rounded-xl border-zinc-300 bg-zinc-50 focus:border-black focus:bg-white"
         />
         </div>
         <div className="flex flex-col space-y-1">
-        <label className="text-sm">Paid By</label>
+        <label className="text-sm">{t.expensespage.paidBy}</label>
         <Input
           placeholder="Paid By"
           value={editingExpense.paidBy}
           onChange={(e) =>
             setEditingExpense({ ...editingExpense, paidBy: e.target.value })
           }
-          className="rounded-xl"
+          className="h-11 rounded-xl border-zinc-300 bg-zinc-50 focus:border-black focus:bg-white"
         />
         </div>
         <label className="flex items-center gap-2 text-sm text-gray-600 pt-1">
@@ -856,9 +846,9 @@ const sortedExpenses = [...filteredExpenses].sort((a, b) => {
                 doNotSplit: e.target.checked,
               })
             }
-            className="accent-[#001e42] w-4 h-4"
+            className="accent-[#000000] w-4 h-4"
           />
-          Do not split this expense
+          {t.expensespage.doNotSplit}
         </label>
       </div>
     )}
@@ -878,9 +868,13 @@ const sortedExpenses = [...filteredExpenses].sort((a, b) => {
     }
 
     if (tempSet.size > numTravelers) {
-      alert(
-        `❌ Error: More unique "Paid By" names than travelers (${numTravelers})`
-      );
+      showToast({
+        title: t.expensespage.tooManyPayers.replace(
+          "{{travelers}}",
+          String(numTravelers)
+        ),
+        variant: "warning",
+      });
       return;
     }
           const updated = expenses.map((exp) =>
@@ -892,23 +886,22 @@ const sortedExpenses = [...filteredExpenses].sort((a, b) => {
         }}
         className="
     w-full
-    bg-[#001e42]
+    bg-black
     text-white
     py-2.5
-    rounded-lg
+    rounded-full
     font-medium
-    hover:bg-[#DCC9A3]
-    hover:text-[#001e42]
+    hover:bg-zinc-800
     transition
   "
       >
-        Save Changes
+        {t.expensespage.saveChanges}
       </Button>
     </DialogFooter>
   </DialogContent>
 </Dialog>
 
-        {/* Resumen por categoría */}
+        {/* Resumen por categorÃ­a */}
         {/*
         <section className="bg-white p-6 rounded-2xl shadow-md text-center">
           <h2 className="text-xl font-bold mb-6">
@@ -916,10 +909,10 @@ const sortedExpenses = [...filteredExpenses].sort((a, b) => {
           </h2>
           <div className="flex flex-col items-center">
           <table className="w-full border border-gray-300 text-sm mb-6 text-center">
-              <thead className="bg-[#001e42] text-white">
+              <thead className="bg-[#000000] text-white">
                 <tr>
                   <th className="py-2 px-3">Category</th>
-                  <th className="py-2 px-3">Amount (€)</th>
+                  <th className="py-2 px-3">Amount (â‚¬)</th>
                 </tr>
               </thead>
               <tbody>
@@ -945,7 +938,7 @@ const sortedExpenses = [...filteredExpenses].sort((a, b) => {
                 cy="50%"
                 outerRadius={100}
                label={({ payload, value }) =>
-  `${payload.category}: €${Number(value || 0).toFixed(2)}`
+  `${payload.category}: â‚¬${Number(value || 0).toFixed(2)}`
 }
 
               >
@@ -957,7 +950,7 @@ const sortedExpenses = [...filteredExpenses].sort((a, b) => {
                 formatter={(val, name, entry) => {
   const value = Number(val) || 0;
   const percent = totalByCategory > 0 ? ((value / totalByCategory) * 100).toFixed(1) : "0.0";
-  return `${entry.payload.category}: €${value.toFixed(2)} (${percent}%)`;
+  return `${entry.payload.category}: â‚¬${value.toFixed(2)} (${percent}%)`;
 }}
               />
               <Legend />
@@ -973,10 +966,10 @@ const sortedExpenses = [...filteredExpenses].sort((a, b) => {
           </h2>
           <div className="flex flex-col items-center">
             <table className="w-full border border-gray-300 text-sm mb-6 text-center">
-              <thead className="bg-[#001e42] text-white">
+              <thead className="bg-[#000000] text-white">
                 <tr>
                   <th className="py-2 px-3">Paid By</th>
-                  <th className="py-2 px-3">Amount (€)</th>
+                  <th className="py-2 px-3">Amount (â‚¬)</th>
                 </tr>
               </thead>
               <tbody>
@@ -1002,7 +995,7 @@ const sortedExpenses = [...filteredExpenses].sort((a, b) => {
                 outerRadius={100}
                 label={({ payload, value }) => {
   const val = Number(value) || 0;
-  return `${payload.paidBy}: €${val.toFixed(2)}`;
+  return `${payload.paidBy}: â‚¬${val.toFixed(2)}`;
 }}
               >
                 {paidBySummary.map((_, i) => (
@@ -1013,7 +1006,7 @@ const sortedExpenses = [...filteredExpenses].sort((a, b) => {
                formatter={(val, name, entry) => {
   const valueNum = Number(val) || 0;
   const percent = totalByPaid > 0 ? (valueNum / totalByPaid) * 100 : 0;
-  return `${entry.payload.paidBy}: €${valueNum.toFixed(2)} (${percent.toFixed(1)}%)`;
+  return `${entry.payload.paidBy}: â‚¬${valueNum.toFixed(2)} (${percent.toFixed(1)}%)`;
 }}
               />
               <Legend />

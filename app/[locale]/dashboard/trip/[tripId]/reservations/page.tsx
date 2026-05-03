@@ -1,10 +1,11 @@
-"use client";
+﻿"use client";
 
 import { SessionProvider } from "next-auth/react";
 import { useEffect, useState } from "react";
 import NavBar from "@/components/NavBar";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { confirmAction, showToast } from "@/components/ui/feedback";
 
 import {
   Dialog,
@@ -13,8 +14,11 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { Plus, ChevronDown, ChevronUp } from "lucide-react";
+import { Plus, ChevronDown, ChevronUp, X } from "lucide-react";
 import { useParams } from "next/navigation";
+import en from "@/i18n/en.json";
+import es from "@/i18n/es.json";
+import { getCategoryLabel } from "@/lib/tripCategories";
 
 interface ReservationItem {
   id?: number | string;
@@ -74,7 +78,9 @@ export default function ReservationsPage() {
   const today = new Date().toISOString().split("T")[0];
   const params = useParams();
   const tripIdNum = Number(params?.tripId);
-const locale = params?.locale || "en"; // fallback
+const localeParam = params?.locale;
+const locale = Array.isArray(localeParam) ? localeParam[0] : localeParam || "en"; // fallback
+const t = locale === "es" ? es : en;
   const [rows, setRows] = useState<ReservationItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -123,7 +129,7 @@ function debounce<T extends (...args: any[]) => any>(
 const [userId, setUserId] = useState<string>("");
   
 
-  /** Cargar reservas y categorías */
+  /** Cargar reservas y categorÃ­as */
   useEffect(() => {
     const fetchData = async () => {
       try {
@@ -141,7 +147,11 @@ const [userId, setUserId] = useState<string>("");
   };
   fetchUser();
   
-        if (Array.isArray(budgetData)) setBudgetCategories(budgetData);
+        if (Array.isArray(budgetData) && budgetData.length > 0) {
+          setBudgetCategories(budgetData);
+        } else {
+          setBudgetCategories([{ id: 0, category: "Others" }]);
+        }
 
         if (Array.isArray(reservations) && reservations.length > 0) {
           setRows(
@@ -172,7 +182,7 @@ endDate: r.endDate
         else {
          setRows(
   predefinedCategories.map((pc, index) => ({
-    id: `temp-${index}`, // 🔹 id temporal único
+    id: `temp-${index}`, // ðŸ”¹ id temporal Ãºnico
     type: pc.type,
     provider: "",
     bookingDate: today,
@@ -237,7 +247,14 @@ const saveReservationsAuto = debounce(async (updatedRows: ReservationItem[]) => 
 
 
 const deleteReservation = async (reservation: ReservationItem) => {
-  if (!window.confirm("Are you sure you want to delete this reservation?")) return;
+  const confirmed = await confirmAction({
+    title: t.reservationspage.deleteTitle,
+    description: t.reservationspage.deleteConfirm,
+    confirmLabel: t.reservationspage.deleteReservation,
+    cancelLabel: t.dashboardPage.cancel,
+    variant: "danger",
+  });
+  if (!confirmed) return;
 
   // snapshot previo
   const prevRows = rows;
@@ -256,12 +273,12 @@ const deleteReservation = async (reservation: ReservationItem) => {
       if (!res.ok) throw new Error("Delete failed");
     }
 
-    // 🔥 autosave DEL ESTADO ACTUAL (sin el borrado)
+    // ðŸ”¥ autosave DEL ESTADO ACTUAL (sin el borrado)
     saveReservationsAuto(updated);
 
   } catch (err) {
     console.error(err);
-    alert("❌ Error deleting reservation");
+    showToast({ title: t.reservationspage.deleteError, variant: "error" });
     setRows(prevRows); // rollback
   }
 };
@@ -274,7 +291,7 @@ const saveReservations = async () => {
   setSaving(true);
   try {
     const cleaned = rows
-      .filter(r => typeof r.id === "number") // 🔥 solo reales
+      .filter(r => typeof r.id === "number") // ðŸ”¥ solo reales
       .map(r => ({
         id: r.id,
         tripId: tripIdNum,
@@ -310,10 +327,10 @@ const saveReservations = async () => {
       })
     );
 
-    alert("✅ Reservations saved!");
+    showToast({ title: t.reservationspage.saved, variant: "success" });
   } catch (err) {
     console.error(err);
-    alert("❌ Server error");
+    showToast({ title: t.reservationspage.serverError, variant: "error" });
   } finally {
     setSaving(false);
   }
@@ -342,7 +359,7 @@ const saveReservations = async () => {
     try {
       const payload = {
   tripId: tripIdNum,
-  userId: userId, // 🔹 añade esto
+  userId: userId, // ðŸ”¹ aÃ±ade esto
   expenses: [{
     ...expenseForm,
     date: new Date(expenseForm.date).toISOString(),
@@ -355,19 +372,19 @@ const res = await fetch("/api/expenses", {
 });
 
       if (res.ok) {
-        alert("✅ Expense added");
+        showToast({ title: t.reservationspage.expenseAdded, variant: "success" });
         setShowExpenseForm(false);
-      } else alert("❌ Error adding expense");
+      } else showToast({ title: t.reservationspage.expenseError, variant: "error" });
     } catch (err) {
       console.error(err);
-      alert("⚠️ Server error adding expense");
+      showToast({ title: t.reservationspage.expenseError, variant: "error" });
     }
   };
 
   /** Abrir modal de Add/Edit Reservation */
   const openReservationForm = (reservation?: ReservationItem) => {
   if (reservation) {
-    // 🔹 Clonamos para evitar editar el estado directamente
+    // ðŸ”¹ Clonamos para evitar editar el estado directamente
     setReservationForm({ ...reservation });
   } else {
     setReservationForm({
@@ -391,7 +408,10 @@ const res = await fetch("/api/expenses", {
 
   /** Submit Reservation */
 const submitReservation = async () => {
-  if (!reservationForm.type) return alert("Description is required");
+  if (!reservationForm.type) {
+    showToast({ title: t.reservationspage.descriptionRequired, variant: "warning" });
+    return;
+  }
 
   // EDIT
   if (typeof reservationForm.id === "number") {
@@ -417,12 +437,12 @@ const submitReservation = async () => {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       tripId: tripIdNum,
-      reservation: reservationForm, // 🔹 objeto, NO array
+      reservation: reservationForm, // ðŸ”¹ objeto, NO array
     }),
   });
 
   if (!res.ok) {
-    alert("Error creating reservation");
+    showToast({ title: t.reservationspage.serverError, variant: "error" });
     return;
   }
 
@@ -433,6 +453,7 @@ const submitReservation = async () => {
 
 
   setShowReservationForm(false);
+  showToast({ title: t.reservationspage.saved, variant: "success" });
 };
 
 
@@ -444,14 +465,15 @@ const submitReservation = async () => {
       <>
       <SessionProvider>
        <NavBar tripId={String(tripIdNum)} />
-        <main className="p-8 text-center bg-gray-50 pt-20">
-          <p className="text-lg text-gray-600">Loading trip information...</p>
+        <main className="min-h-screen bg-zinc-50 px-6 pt-28 text-center">
+          <p className="mx-auto max-w-md rounded-2xl border border-zinc-200 bg-white p-6 text-zinc-600 shadow-sm">
+            {t.loading.tripInfo}</p>
         </main>
         </SessionProvider>
       </>
     );
 
-  const categories = Array.from(new Set(rows.map(r => r.category)));
+  const categories = Array.from(new Set(rows.map(r => r.category).filter(Boolean)));
   const filteredRows = categoryFilter === "All" ? rows : rows.filter(r => r.category === categoryFilter);
 
   
@@ -460,61 +482,55 @@ const submitReservation = async () => {
     <>
     <SessionProvider>
       <NavBar tripId={String(tripIdNum)} />
-      <main className="p-8 space-y-10 bg-gray-50 pt-20">
-        <h1 className="text-3xl font-bold mb-4 text-center">✈️ Reservations Tracker</h1>
-        
-        <p className="text-center text-gray-700 text-lg max-w-2xl mx-auto mt-4 mb-8 leading-relaxed">
-      Never forget a reservation again. Log all your reservations and check them once you have payed them.
-    </p>
+      <main className="min-h-screen bg-zinc-50 px-6 pt-28 pb-16 text-black md:px-10">
+        <section className="mx-auto max-w-7xl space-y-8">
+          <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+            <div>
+              <p className="mb-2 text-sm font-semibold uppercase tracking-[0.22em] text-zinc-500">Tripilot</p>
+              <h1 className="text-4xl font-extrabold tracking-tight">{t.reservationspage.title}</h1>
+              <p className="mt-3 max-w-2xl text-lg leading-8 text-zinc-600">
+                {t.reservationspage.intro}
+              </p>
+            </div>
+            <button
+              onClick={() => openReservationForm()}
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-black px-5 text-sm font-semibold text-white transition hover:bg-zinc-800"
+            >
+              <Plus className="h-4 w-4" /> {t.reservationspage.addReservation}
+            </button>
+          </div>
 
         {/* Filtro */}
-        <div className="flex flex-wrap gap-3 mb-6 justify-center">
+        <div className="flex flex-wrap gap-3">
           {["All", ...categories].map(cat => (
             <button key={cat} onClick={() => setCategoryFilter(cat)}
-              className={`px-4 py-2 rounded-full border text-sm transition ${categoryFilter === cat ? "bg-[#001e42] text-white border-[#001e42]" : "bg-white border-gray-300 text-gray-600 hover:bg-gray-100"}`}>
-              {cat}
+              className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${categoryFilter === cat ? "border-black bg-black text-white" : "border-zinc-300 bg-white text-zinc-600 hover:border-black"}`}>
+              {cat === "All" ? t.reservationspage.all : getCategoryLabel(cat, t)}
             </button>
           ))}
         </div>
 
-        <div className="flex justify-center">
-          <button
-            onClick={()=>openReservationForm()} 
-            className="
-    bg-[#001e42] 
-    text-white 
-    px-10 py-4 
-    rounded-xl 
-   
-    leading-none 
-    inline-flex items-center justify-center
-    hover:bg-[#DCC9A3] 
-    transition 
-    shadow-lg 
-    hover:scale-105 
-    hover:bg-[#e6d6b3]
-  "
-          >
-            <Plus className="mr-2 h-4 w-4" /> Add Reservation
-          </button>
-        </div>
-
         {/* Reservas */}
-        <section className="space-y-4">
+        <section className="space-y-5">
+        {filteredRows.length === 0 && (
+          <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-6 text-sm font-medium text-zinc-500">
+            {t.reservationspage.empty}
+          </div>
+        )}
         {categories.filter(cat => categoryFilter === "All" || cat === categoryFilter).map(cat => {
           const items = filteredRows.filter(r => r.category === cat);
           return (
-            <div key={cat} className="p-4 space-y-4">
-              <h2 className="font-bold text-xl">{cat}</h2>
-              <div className="space-y-3">
+            <div key={cat} className="space-y-4">
+              <h2 className="text-xl font-bold">{getCategoryLabel(cat, t)}</h2>
+              <div className="grid gap-4 lg:grid-cols-2">
                 {items.map((r, i) => {
                   
                   return (
-                    <div key={r.id} className="bg-white p-5 rounded-xl shadow-md transition hover:shadow-lg relative">
+                    <div key={r.id} className="relative rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
                       <div className="flex items-center gap-4">
                         <input
   type="checkbox"
-  className="w-5 h-5 accent-[#025fd1]"
+  className="w-5 h-5 accent-[#000000]"
   checked={r.confirmed}
   onChange={e => {
     const checked = e.target.checked;
@@ -531,14 +547,14 @@ const submitReservation = async () => {
 
                         <div className="flex flex-col gap-1">
                           <p className="font-bold text-lg">{r.type}</p>
-                          <p>Amount: {r.amount || 0}€</p>
-                          <p>From: {formatDate(r.startDate) || "-"} → To: {formatDate(r.endDate) || "-"}</p>
+                          <p>{t.reservationspage.amount}: {r.amount || 0} EUR</p>
+                          <p>{t.reservationspage.from}: {formatDate(r.startDate) || "-"} - {t.reservationspage.to}: {formatDate(r.endDate) || "-"}</p>
                         </div>
                         <button
                          onClick={() => deleteReservation(r)}
-                          className="absolute top-3 right-4 text-red-500 hover:text-red-700 transition"
+                          className="absolute right-3 top-3 rounded-full p-1 text-zinc-400 transition hover:bg-red-50 hover:text-red-600"
                         >
-                          ✕
+                          <X className="h-4 w-4" />
                         </button>
                         <div
   className={`absolute right-3 transition-all duration-300 ${
@@ -573,9 +589,9 @@ const submitReservation = async () => {
                           
         <Button
           onClick={() => openReservationForm(r)}
-          className="w-full bg-[#001e42] text-white hover:bg-[#DCC9A3] transition"
+          className="w-full rounded-full bg-black text-white transition hover:bg-zinc-800"
         >
-          Edit Reservation
+          {t.reservationspage.editReservation}
         </Button>
       </div>
                           
@@ -592,11 +608,12 @@ const submitReservation = async () => {
 
         <div className="flex gap-3 mt-6">
           
-          <Button onClick={saveReservations} disabled={saving} className="flex-1 bg-[#001e42] text-white hover:bg-[#DCC9A3]">{saving?"Saving...":"Save Reservations"}</Button>
+          <Button onClick={saveReservations} disabled={saving} className="h-11 flex-1 rounded-full bg-black text-white hover:bg-zinc-800">{saving ? t.reservationspage.saving : t.reservationspage.saveReservations}</Button>
         </div>
+        </section>
       </main>
 
-    {/* Modal para añadir/editar reserva */}
+    {/* Modal para aÃ±adir/editar reserva */}
 <Dialog open={showReservationForm} onOpenChange={setShowReservationForm}>
   <DialogContent
   className="
@@ -604,25 +621,26 @@ const submitReservation = async () => {
     max-w-md
     max-h-[85vh]
     overflow-y-auto
-    rounded-2xl
+    rounded-3xl
+    border border-zinc-200
     bg-white
     p-6
-    shadow-xl
+    shadow-2xl
   "
 >
 
-<DialogHeader className="text-center mb-4">
-  <DialogTitle className="text-xl font-bold text-[#001e42]">
+<DialogHeader className="mb-4 border-b border-zinc-100 pb-4">
+  <DialogTitle className="text-2xl font-extrabold text-black">
 
 
-        {reservationForm.id ? "Edit Reservation" : "Add Reservation"}
+        {reservationForm.id ? t.reservationspage.editReservation : t.reservationspage.addReservation}
       </DialogTitle>
           </DialogHeader>
 
     <div className="space-y-4">
       
       <select
-        className="w-full border rounded-xl p-2 bg-gray-50 focus:outline-none focus:ring-2 focus:ring-[#DCC9A3]"
+        className="h-11 w-full rounded-xl border border-zinc-300 bg-zinc-50 px-3 outline-none transition focus:border-black focus:bg-white"
         value={reservationForm.category}
         onChange={(e) =>
           setReservationForm({ ...reservationForm, category: e.target.value })
@@ -630,15 +648,15 @@ const submitReservation = async () => {
       >
         {budgetCategories.map((b) => (
           <option key={b.id} value={b.category}>
-            {b.category}
+            {getCategoryLabel(b.category, t)}
           </option>
         ))}
       </select>
 <div className="flex flex-col space-y-1">
-      <label className="text-sm">Description</label>
+      <label className="text-sm">{t.reservationspage.description}</label>
       <Input
-        placeholder="Description"
-        className="rounded-xl"
+        placeholder={t.reservationspage.description}
+        className="h-11 rounded-xl border-zinc-300 bg-zinc-50 focus:border-black focus:bg-white"
         value={reservationForm.type}
         onChange={(e) =>
           setReservationForm({ ...reservationForm, type: e.target.value })
@@ -646,11 +664,11 @@ const submitReservation = async () => {
       />
       </div>
 <div className="flex flex-col space-y-1">
-<label className="text-sm">Amount (€)</label>
+<label className="text-sm">{t.reservationspage.amount} (EUR)</label>
    <Input
   type="number"
-  className="rounded-xl"
-  placeholder="Amount (€)"
+  className="h-11 rounded-xl border-zinc-300 bg-zinc-50 focus:border-black focus:bg-white"
+  placeholder={`${t.reservationspage.amount} (EUR)`}
   value={reservationForm.amount || ""}
   onChange={(e) =>
     setReservationForm({
@@ -661,10 +679,10 @@ const submitReservation = async () => {
 />
 </div>
 <div className="flex flex-col space-y-1">
-      <label className="text-sm">Booking Date</label>
+      <label className="text-sm">{t.reservationspage.bookingDate}</label>
       <Input
         type="date"
-        className="rounded-xl"
+        className="h-11 rounded-xl border-zinc-300 bg-zinc-50 focus:border-black focus:bg-white"
         value={reservationForm.bookingDate}
         onChange={(e) =>
           setReservationForm({ ...reservationForm, bookingDate: e.target.value })
@@ -673,10 +691,10 @@ const submitReservation = async () => {
 </div>
   
 <div className="flex flex-col space-y-1">
-      <label className="text-sm">Start Date</label>
+      <label className="text-sm">{t.reservationspage.startDate}</label>
 <Input
   type="date"
-  className="rounded-xl"
+  className="h-11 rounded-xl border-zinc-300 bg-zinc-50 focus:border-black focus:bg-white"
   value={reservationForm.startDate}
   onChange={(e) =>
     setReservationForm({ ...reservationForm, startDate: e.target.value })
@@ -684,10 +702,10 @@ const submitReservation = async () => {
 />
 </div>
 <div className="flex flex-col space-y-1">
-<label className="text-sm">End Date</label>
+<label className="text-sm">{t.reservationspage.endDate}</label>
 <Input
   type="date"
-  className="rounded-xl"
+  className="h-11 rounded-xl border-zinc-300 bg-zinc-50 focus:border-black focus:bg-white"
   value={reservationForm.endDate}
   onChange={(e) =>
     setReservationForm({ ...reservationForm, endDate: e.target.value })
@@ -742,17 +760,16 @@ const submitReservation = async () => {
         onClick={submitReservation}
         className="
     w-full
-    bg-[#001e42]
+    bg-black
     text-white
     py-2.5
-    rounded-lg
+    rounded-full
     font-medium
-    hover:bg-[#DCC9A3]
-    hover:text-[#001e42]
+    hover:bg-zinc-800
     transition
   "
       >
-        {reservationForm.id ? "Save Changes" : "Add Reservation"}
+        {reservationForm.id ? t.checklistpage.saveChanges : t.reservationspage.addReservation}
       </Button>
      
     </DialogFooter>
@@ -765,23 +782,24 @@ const submitReservation = async () => {
     max-w-md
     max-h-[85vh]
     overflow-y-auto
-    rounded-2xl
+    rounded-3xl
+    border border-zinc-200
     bg-white
     p-6
-    shadow-xl
+    shadow-2xl
   "
 >
 
-  <DialogHeader className="text-center mb-4">
-  <DialogTitle className="text-xl font-bold text-[#001e42]">
+  <DialogHeader className="mb-4 border-b border-zinc-100 pb-4">
+  <DialogTitle className="text-2xl font-extrabold text-black">
 
-        Add New Expense
+        {t.expensespage.addExpenseTitle}
       </DialogTitle>
     </DialogHeader>
 
     <div className="space-y-4">
       <select
-        className="w-full border rounded-xl p-2 bg-gray-50 focus:outline-none focus:ring-2 focus:ring-[#DCC9A3]"
+        className="h-11 w-full rounded-xl border border-zinc-300 bg-zinc-50 px-3 outline-none transition focus:border-black focus:bg-white"
         value={expenseForm.category}
         onChange={(e) =>
           setExpenseForm({ ...expenseForm, category: e.target.value })
@@ -789,27 +807,27 @@ const submitReservation = async () => {
       >
         {budgetCategories.map((b) => (
           <option key={b.id} value={b.category}>
-            {b.category}
+            {getCategoryLabel(b.category, t)}
           </option>
         ))}
       </select>
 
 <div className="flex flex-col space-y-1">
-  <label className="text-sm">Description</label>
+  <label className="text-sm">{t.expensespage.description}</label>
       <Input
-        placeholder="Description"
+        placeholder={t.expensespage.description}
         value={expenseForm.description}
         onChange={(e) =>
           setExpenseForm({ ...expenseForm, description: e.target.value })
         }
-        className="rounded-xl"
+        className="h-11 rounded-xl border-zinc-300 bg-zinc-50 focus:border-black focus:bg-white"
       />
 </div>
 <div className="flex flex-col space-y-1">
-  <label className="text-sm">Amount (€)</label>
+  <label className="text-sm">{t.expensespage.amount} (EUR)</label>
       <Input
         type="number"
-        placeholder="Amount (€)"
+        placeholder={`${t.expensespage.amount} (EUR)`}
         value={expenseForm.amount || ""}
         onChange={(e) =>
           setExpenseForm({
@@ -817,42 +835,42 @@ const submitReservation = async () => {
             amount: Number(e.target.value) || 0,
           })
         }
-        className="rounded-xl"
+        className="h-11 rounded-xl border-zinc-300 bg-zinc-50 focus:border-black focus:bg-white"
       />
 </div>
 <div className="flex flex-col space-y-1">
-      <label className="text-sm">Expense Date</label>
+      <label className="text-sm">{t.expensespage.expenseDate}</label>
       <Input
         type="date"
         value={expenseForm.date}
         onChange={(e) =>
           setExpenseForm({ ...expenseForm, date: e.target.value })
         }
-        className="rounded-xl"
+        className="h-11 rounded-xl border-zinc-300 bg-zinc-50 focus:border-black focus:bg-white"
       />
 
     </div>
 
 <div className="flex flex-col space-y-1">
-      <label className="text-sm">City/Place</label>
+      <label className="text-sm">{t.expensespage.cityPlace}</label>
       <Input
         placeholder="City / Place"
         value={expenseForm.place}
         onChange={(e) =>
           setExpenseForm({ ...expenseForm, place: e.target.value })
         }
-        className="rounded-xl"
+        className="h-11 rounded-xl border-zinc-300 bg-zinc-50 focus:border-black focus:bg-white"
       />
 </div>
 <div className="flex flex-col space-y-1">
-      <label className="text-sm">Paid by</label>
+      <label className="text-sm">{t.expensespage.paidBy}</label>
       <Input
         placeholder="Paid By"
         value={expenseForm.paidBy}
         onChange={(e) =>
           setExpenseForm({ ...expenseForm, paidBy: e.target.value })
         }
-        className="rounded-xl"
+        className="h-11 rounded-xl border-zinc-300 bg-zinc-50 focus:border-black focus:bg-white"
       />
 
 </div>
@@ -866,9 +884,9 @@ const submitReservation = async () => {
               doNotSplit: e.target.checked,
             })
           }
-          className="accent-[#001e42] w-4 h-4"
+          className="accent-[#000000] w-4 h-4"
         />
-        Do not split this expense
+        {t.expensespage.doNotSplit}
       </label>
     </div>
 
@@ -877,17 +895,16 @@ const submitReservation = async () => {
         onClick={submitExpense}
         className="
     w-full
-    bg-[#001e42]
+    bg-black
     text-white
     py-2.5
-    rounded-lg
+    rounded-full
     font-medium
-    hover:bg-[#DCC9A3]
-    hover:text-[#001e42]
+    hover:bg-zinc-800
     transition
   "
       >
-        Add Expense
+        {t.expensespage.addExpense}
       </Button>
     </DialogFooter>
   </DialogContent>

@@ -1,4 +1,3 @@
-// app/api/recover/reset/route.ts
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import bcrypt from "bcryptjs";
@@ -6,29 +5,40 @@ import bcrypt from "bcryptjs";
 export async function POST(req: Request) {
   try {
     const { email, password } = await req.json();
+    const normalizedEmail =
+      typeof email === "string" ? email.trim().toLowerCase() : "";
 
-    if (!email || !password) {
+    if (!normalizedEmail || !password) {
       return NextResponse.json(
         { error: "Email and password are required." },
         { status: 400 }
       );
     }
 
-    const hashedPassword = await bcrypt.hash(password, 10);
+    if (password.length < 6) {
+      return NextResponse.json(
+        { error: "Password must be at least 6 characters." },
+        { status: 400 }
+      );
+    }
 
-    const user = await prisma.user.update({
-      where: { email },
-      data: { password: hashedPassword },
+    const existingUser = await prisma.user.findFirst({
+      where: { email: { equals: normalizedEmail, mode: "insensitive" } },
     });
-
-    if (!user) {
+    if (!existingUser) {
       return NextResponse.json(
         { error: "User not found." },
         { status: 404 }
       );
     }
 
-    return NextResponse.json({ message: "Password reset successfully ✅" });
+    const hashedPassword = await bcrypt.hash(password, 10);
+    await prisma.user.update({
+      where: { id: existingUser.id },
+      data: { password: hashedPassword },
+    });
+
+    return NextResponse.json({ message: "Password reset successfully." });
   } catch (error) {
     console.error("Error resetting password:", error);
     return NextResponse.json(

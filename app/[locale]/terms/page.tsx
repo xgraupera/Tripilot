@@ -2,52 +2,40 @@
 
 import NavBar from "@/components/NavBar";
 import { SessionProvider } from "next-auth/react";
+import { useParams } from "next/navigation";
+import en from "@/i18n/en.json";
+import es from "@/i18n/es.json";
 
 export default function TermsPage() {
+  const params = useParams<{ locale: string }>();
+  const locale = params?.locale === "es" ? "es" : "en";
+  const t = locale === "es" ? es : en;
+  const copy = t.termsPage;
+
   return (
-    <>
     <SessionProvider>
       <NavBar />
-      <main className="p-8 bg-gray-50 text-center space-y-8 pt-20">
-        <h1 className="text-4xl font-bold">📜 Terms & Conditions</h1>
+      <main className="min-h-screen bg-zinc-50 px-6 pt-28 pb-16 text-black">
+        <section className="mx-auto max-w-3xl space-y-6 rounded-lg border border-zinc-200 bg-white p-8 shadow-sm">
+          <h1 className="text-center text-4xl font-extrabold">
+            {copy.title}
+          </h1>
+          <p className="text-justify leading-7 text-zinc-700">{copy.intro}</p>
 
-        <section className="max-w-3xl mx-auto text-gray-700 leading-relaxed space-y-4 text-justify">
-          <p>
-            Welcome to Tripilot. By accessing or using our platform, you agree to these Terms and
-            Conditions. Please read them carefully before using the app or website.
-          </p>
+          {copy.sections.map((section) => (
+            <div key={section.title} className="space-y-2">
+              <h2 className="text-2xl font-bold">{section.title}</h2>
+              <p className="text-justify leading-7 text-zinc-700">
+                {section.text}
+              </p>
+            </div>
+          ))}
 
-          <h2 className="text-2xl font-semibold mt-6">1. Use of Service</h2>
-          <p>
-            Tripilot provides travel planning and budgeting tools for personal use. You agree not
-            to misuse or attempt to disrupt our services.
-          </p>
-
-          <h2 className="text-2xl font-semibold mt-6">2. Accounts & Security</h2>
-          <p>
-            You are responsible for maintaining the confidentiality of your account credentials.
-            We cannot be held liable for any unauthorized access caused by weak or shared passwords.
-          </p>
-
-          <h2 className="text-2xl font-semibold mt-6">3. Liability</h2>
-          <p>
-            Tripilot is provided “as is.” While we strive for accuracy, we do not guarantee that
-            all information, calculations, or trip data are error-free. Use the platform at your own
-            discretion.
-          </p>
-
-          <h2 className="text-2xl font-semibold mt-6">4. Changes</h2>
-          <p>
-            We may update these Terms from time to time. Continued use of Tripilot after changes
-            constitutes acceptance of the new version.
-          </p>
-
-          <p className="text-gray-500 mt-8">
-            Last updated: November 2025
+          <p className="pt-4 text-center text-sm text-zinc-500">
+            {copy.updated}
           </p>
         </section>
       </main>
-      </SessionProvider>
-    </>
+    </SessionProvider>
   );
 }

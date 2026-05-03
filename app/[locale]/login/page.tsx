@@ -1,236 +1,332 @@
 "use client";
 
-import { useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import NavBar from "@/components/NavBar";
-import { signIn } from "next-auth/react";
-import { useRouter } from "next/navigation";
-import { useParams } from "next/navigation";
+import { getSession, signIn, useSession } from "next-auth/react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { SessionProvider } from "next-auth/react";
+import en from "@/i18n/en.json";
+import es from "@/i18n/es.json";
 
-
+type AuthMode = "login" | "register" | "recover";
 
 export default function LoginPage() {
+  return (
+    <SessionProvider>
+      <LoginContent />
+    </SessionProvider>
+  );
+}
 
-    const [mode, setMode] = useState<"login" | "register" | "recover">("login");
+function LoginContent() {
+  const params = useParams<{ locale: string }>();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const { status } = useSession();
+  const locale = params?.locale === "es" ? "es" : "en";
+  const t = locale === "es" ? es : en;
+  const copy = t.auth;
+
+  const [mode, setMode] = useState<AuthMode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [message, setMessage] = useState("");
+  const [messageType, setMessageType] = useState<"ok" | "error" | "info">(
+    "info"
+  );
   const [loading, setLoading] = useState(false);
-  const router = useRouter();
-  const params = useParams();
-const locale = params?.locale || "en"; // fallback
 
-  // 🧠 Manejo de login/registro/recuperación
-  const handleSubmit = async (e: React.FormEvent) => {
+  function withLocale(path: string) {
+    if (!path.startsWith("/")) path = "/" + path;
+    return `/${locale}${path}`;
+  }
+
+  const safeCallbackUrl = (() => {
+    const callbackUrl = searchParams.get("callbackUrl");
+    if (
+      callbackUrl &&
+      callbackUrl.startsWith(`/${locale}/`) &&
+      !callbackUrl.startsWith(`/${locale}/login`)
+    ) {
+      return callbackUrl;
+    }
+    return withLocale("/dashboard");
+  })();
+
+  useEffect(() => {
+    if (status === "authenticated") {
+      window.location.assign(safeCallbackUrl);
+    }
+  }, [safeCallbackUrl, status]);
+
+  function setModeAndClear(nextMode: AuthMode) {
+    setMode(nextMode);
+    setMessage("");
+    setPassword("");
+    setConfirmPassword("");
+  }
+
+  async function loginUser() {
+    const result = await signIn("credentials", {
+      email,
+      password,
+      redirect: false,
+      callbackUrl: safeCallbackUrl,
+    });
+
+    if (result?.error || !result?.ok) {
+      setMessageType("error");
+      setMessage(copy.messages.invalidCredentials);
+      return false;
+    }
+
+    const session = await getSession();
+    if (!session?.user) {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+
+    setMessageType("ok");
+    setMessage(copy.messages.loginSuccess);
+    router.refresh();
+    window.location.assign(result.url || safeCallbackUrl);
+    router.refresh();
+    return true;
+  }
+
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setMessage("");
     setLoading(true);
 
     try {
+      if (!email.trim()) {
+        setMessageType("error");
+        setMessage(copy.messages.emailRequired);
+        return;
+      }
+
+      if (mode !== "recover" && password.length < 6) {
+        setMessageType("error");
+        setMessage(copy.messages.passwordMin);
+        return;
+      }
+
       if (mode === "register") {
         if (password !== confirmPassword) {
-          setMessage("❌ Passwords do not match");
-          setLoading(false);
+          setMessageType("error");
+          setMessage(copy.messages.passwordMismatch);
           return;
         }
 
         const res = await fetch("/api/register", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email, password }),
+          body: JSON.stringify({ email: email.trim(), password }),
         });
 
+        const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          const data = await res.json();
-          setMessage(data.error || "Registration failed ❌");
-          setLoading(false);
+          setMessageType("error");
+          setMessage(data.error || copy.messages.registerFailed);
           return;
         }
 
-        setMessage("🎉 Account created successfully! You can now log in.");
-        setMode("login");
-        setLoading(false);
+        await loginUser();
         return;
       }
 
       if (mode === "recover") {
-  const res = await fetch("/api/recover", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, locale }), // ✅ pasamos el locale desde aquí
-  });
+        const res = await fetch("/api/recover", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: email.trim(), locale }),
+        });
 
-
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          setMessage(`❌ ${data.error || "Error sending recovery email"}`);
+          setMessageType("error");
+          setMessage(data.error || copy.messages.recoverFailed);
         } else {
-          setMessage(`✅ Recovery email sent to ${email}. Check your inbox!`);
+          setMessageType("ok");
+          setMessage(copy.messages.recoverSent.replace("{{email}}", email));
         }
-        setLoading(false);
         return;
       }
 
-      if (mode === "login") {
-        const result = await signIn("credentials", {
-          
-          email,
-          password,
-          callbackUrl: withLocale("/dashboard"),
-        });
-
-        if (result?.error) {
-          setMessage("❌ Invalid email or password");
-        } else {
-          setMessage("✅ Login successful! Redirecting...");
-          router.push(withLocale("/dashboard"));
-
-        }
-      }
+      await loginUser();
     } catch (err) {
       console.error(err);
-      setMessage("❌ Something went wrong. Please try again.");
+      setMessageType("error");
+      setMessage(copy.messages.genericError);
     } finally {
       setLoading(false);
     }
-  };
+  }
 
-  function withLocale(path: string) {
-  if (!path.startsWith("/")) path = "/" + path;
-  return `/${locale}${path}`;
-}
+  const title =
+    mode === "login"
+      ? copy.loginTitle
+      : mode === "register"
+        ? copy.registerTitle
+        : copy.recoverTitle;
 
   return (
     <>
-    <SessionProvider>
       <NavBar />
-      <main className="flex flex-col items-center justify-center flex-grow text-center px-6 py-10 md:px-12 bg-gradient-to-b from-white to-[#f9f9f9]  space-y-8 pt-20">
+      <main className="bg-zinc-50 px-6 pt-24 pb-8 text-black">
+        <section className="mx-auto grid max-w-5xl items-center gap-10 md:grid-cols-[0.9fr_1.1fr]">
+          <div className="space-y-5 text-left">
+            <p className="text-sm font-semibold uppercase tracking-[0.22em] text-zinc-500">
+              {copy.eyebrow}
+            </p>
+            <h1 className="text-4xl font-extrabold tracking-tight md:text-5xl">
+              {copy.title}
+            </h1>
+            <p className="max-w-lg text-lg leading-8 text-zinc-600">
+              {copy.subtitle}
+            </p>
+          </div>
 
-
-
-{/* 🔑 LOGIN / REGISTER / RECOVER CARD */}
-        
-                    <h3 className="text-3xl font-bold text-[#001e42] mb-10">Start Planning</h3>
-
-          <div className="bg-white/90 backdrop-blur-sm p-8 rounded-2xl shadow-xl w-full max-w-md border border-gray-200  ">
-            <h2 className="text-2xl font-semibold mb-6 text-center text-[#001e42]">
-              {mode === "login"
-                ? "Sign in to continue your trip"
-                : mode === "register"
-                ? "Create your account"
-                : "Recover your password"}
+          <div className="rounded-lg border border-zinc-200 bg-white p-7 shadow-sm">
+            <h2 className="mb-6 text-center text-2xl font-bold text-black">
+              {title}
             </h2>
 
             <form onSubmit={handleSubmit} className="space-y-4">
-              <input
-                type="email"
-                placeholder="Email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="border border-gray-300 rounded-lg p-2 w-full focus:ring-2 outline-none"
-                required
-              />
-
-              {mode !== "recover" && (
+              <label className="block text-left">
+                <span className="mb-1 block text-sm font-medium text-zinc-700">
+                  {copy.email}
+                </span>
                 <input
-                  type="password"
-                  placeholder="Password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="border border-gray-300 rounded-lg p-2 w-full focus:ring-2 outline-none"
+                  type="email"
+                  placeholder={copy.emailPlaceholder}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="h-11 w-full rounded-md border border-zinc-300 px-3 outline-none transition focus:border-black"
+                  autoComplete="email"
                   required
                 />
+              </label>
+
+              {mode !== "recover" && (
+                <label className="block text-left">
+                  <span className="mb-1 block text-sm font-medium text-zinc-700">
+                    {copy.password}
+                  </span>
+                  <input
+                    type="password"
+                    placeholder={copy.passwordPlaceholder}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="h-11 w-full rounded-md border border-zinc-300 px-3 outline-none transition focus:border-black"
+                    autoComplete={
+                      mode === "login" ? "current-password" : "new-password"
+                    }
+                    required
+                  />
+                </label>
               )}
 
               {mode === "register" && (
-                <input
-                  type="password"
-                  placeholder="Confirm Password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="border border-gray-300 rounded-lg p-2 w-full focus:ring-2 outline-none"
-                  required
-                />
+                <label className="block text-left">
+                  <span className="mb-1 block text-sm font-medium text-zinc-700">
+                    {copy.confirmPassword}
+                  </span>
+                  <input
+                    type="password"
+                    placeholder={copy.confirmPasswordPlaceholder}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    className="h-11 w-full rounded-md border border-zinc-300 px-3 outline-none transition focus:border-black"
+                    autoComplete="new-password"
+                    required
+                  />
+                </label>
               )}
 
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full bg-[#001e42] text-white py-2 rounded-lg font-medium hover:bg-[#DCC9A3] transition-all"
+                className="h-11 w-full rounded-full bg-black font-semibold text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {loading
-                  ? "Processing..."
+                  ? copy.processing
                   : mode === "login"
-                  ? "Login"
-                  : mode === "register"
-                  ? "Sign Up"
-                  : "Send Recovery Email"}
+                    ? copy.loginButton
+                    : mode === "register"
+                      ? copy.registerButton
+                      : copy.recoverButton}
               </button>
             </form>
 
             {message && (
-              <p className="text-center text-sm mt-4 text-[#001e42] font-medium">
+              <p
+                className={`mt-4 rounded-md px-3 py-2 text-center text-sm font-medium ${
+                  messageType === "ok"
+                    ? "bg-green-50 text-green-700"
+                    : messageType === "error"
+                      ? "bg-red-50 text-red-700"
+                      : "bg-zinc-100 text-zinc-700"
+                }`}
+              >
                 {message}
               </p>
             )}
 
-            <div className="mt-6 text-center text-sm text-gray-600 space-y-2">
+            <div className="mt-6 space-y-2 text-center text-sm text-zinc-600">
               {mode === "login" && (
                 <>
                   <p>
-                    Don’t have an account?{" "}
+                    {copy.noAccount}{" "}
                     <button
-                      onClick={() => setMode("register")}
-                      className="text-[#001e42] font-semibold hover:underline"
+                      type="button"
+                      onClick={() => setModeAndClear("register")}
+                      className="font-semibold text-black underline-offset-4 hover:underline"
                     >
-                      Sign up
+                      {copy.signUpLink}
                     </button>
                   </p>
                   <p>
-                    Forgot password?{" "}
+                    {copy.forgotPassword}{" "}
                     <button
-                      onClick={() => setMode("recover")}
-                      className="text-[#001e42] font-semibold hover:underline"
+                      type="button"
+                      onClick={() => setModeAndClear("recover")}
+                      className="font-semibold text-black underline-offset-4 hover:underline"
                     >
-                      Recover it
+                      {copy.recoverLink}
                     </button>
                   </p>
                 </>
               )}
               {mode === "register" && (
                 <p>
-                  Already registered?{" "}
+                  {copy.hasAccount}{" "}
                   <button
-                    onClick={() => setMode("login")}
-                    className="text-[#001e42] font-semibold hover:underline"
+                    type="button"
+                    onClick={() => setModeAndClear("login")}
+                    className="font-semibold text-black underline-offset-4 hover:underline"
                   >
-                    Log in
+                    {copy.loginLink}
                   </button>
                 </p>
               )}
               {mode === "recover" && (
                 <p>
-                  Remembered your password?{" "}
+                  {copy.rememberedPassword}{" "}
                   <button
-                    onClick={() => setMode("login")}
-                    className="text-[#001e42] font-semibold hover:underline"
+                    type="button"
+                    onClick={() => setModeAndClear("login")}
+                    className="font-semibold text-black underline-offset-4 hover:underline"
                   >
-                    Back to login
+                    {copy.backToLogin}
                   </button>
                 </p>
               )}
             </div>
           </div>
-        
-
-
-
-
-
-        
+        </section>
       </main>
-      </SessionProvider>
     </>
   );
 }

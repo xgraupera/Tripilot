@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { Prisma } from "@prisma/client";
 import { verifyTripOwnership } from "@/lib/auth";
 
 interface CityBody {
@@ -10,7 +9,31 @@ interface CityBody {
   longitude?: string | number | null;
 }
 
-// 🟢 GET: obtener datos del viaje + presupuestos + gastos
+async function getTripFinancialSummary(tripId: number) {
+  const [budgets, expenses] = await Promise.all([
+    prisma.budget.findMany({
+      where: { tripId },
+      select: { budget: true },
+    }),
+    prisma.expense.findMany({
+      where: { tripId },
+      select: { amount: true },
+    }),
+  ]);
+
+  return {
+    totalBudget: budgets.reduce(
+      (sum, budget) => sum + (Number(budget.budget) || 0),
+      0
+    ),
+    spentSoFar: expenses.reduce(
+      (sum, expense) => sum + (Number(expense.amount) || 0),
+      0
+    ),
+  };
+}
+
+// GET: trip data plus real budget and expense totals.
 export async function GET(
   req: Request,
   context: { params: Promise<{ tripId: string }> }
@@ -23,11 +46,9 @@ export async function GET(
       return NextResponse.json({ error: "Invalid tripId" }, { status: 400 });
     }
 
-    // Verificar propietario
-    const { trip: tripAuth, error } = await verifyTripOwnership(id);
+    const { error } = await verifyTripOwnership(id);
     if (error) return error;
 
-    // Traer info del viaje
     const trip = await prisma.trip.findUnique({
       where: { id },
       select: {
@@ -50,22 +71,8 @@ export async function GET(
       return NextResponse.json({ error: "Trip not found" }, { status: 404 });
     }
 
-    // 🔹 Calcular presupuestos totales
-    const budgets = await prisma.budget.findMany({
-      where: { tripId: id },
-      select: { budget: true },
-    });
-const totalBudget = budgets.reduce((sum: number, b: { budget?: number }) => sum + (b.budget || 0), 0);
+    const { totalBudget, spentSoFar } = await getTripFinancialSummary(id);
 
-    // 🔹 Calcular gastos totales
-    const expenses = await prisma.expense.findMany({
-      where: { tripId: id },
-      select: { amountPerTraveler: true },
-    });
-const spentSoFar = expenses.reduce(
-  (sum: number, e: { amountPerTraveler?: number }) => sum + (e.amountPerTraveler || 0),
-  0
-);
     return NextResponse.json({
       id: trip.id,
       name: trip.name,
@@ -87,7 +94,7 @@ const spentSoFar = expenses.reduce(
   }
 }
 
-// 🔵 PUT: actualizar datos del viaje
+// PUT: update trip data and return refreshed financial totals.
 export async function PUT(
   req: Request,
   context: { params: Promise<{ tripId: string }> }
@@ -100,7 +107,7 @@ export async function PUT(
       return NextResponse.json({ error: "Invalid tripId" }, { status: 400 });
     }
 
-    const { trip: tripAuth, error } = await verifyTripOwnership(id);
+    const { error } = await verifyTripOwnership(id);
     if (error) return error;
 
     const body = await req.json();
@@ -110,18 +117,23 @@ export async function PUT(
     const longitude = parseFloat(body.longitude);
 
     if (isNaN(durationDays) || isNaN(travelers)) {
-      return NextResponse.json({ error: "Invalid number values" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Invalid number values" },
+        { status: 400 }
+      );
     }
 
     const description = typeof body.description === "string" ? body.description : "";
-
-    // Convertir cities a JSON compatible con Prisma
     const citiesData = Array.isArray(body.cities)
-      ? (body.cities as CityBody[]).map((c) => ({
-          name: c.name || (c as any),
-          country: c.country || "",
-          latitude: c.latitude !== undefined ? parseFloat(c.latitude as any) : undefined,
-          longitude: c.longitude !== undefined ? parseFloat(c.longitude as any) : undefined,
+      ? (body.cities as CityBody[]).map((city) => ({
+          name: city.name || (city as any),
+          country: city.country || "",
+          latitude:
+            city.latitude !== undefined ? parseFloat(city.latitude as any) : undefined,
+          longitude:
+            city.longitude !== undefined
+              ? parseFloat(city.longitude as any)
+              : undefined,
         }))
       : [];
 
@@ -140,20 +152,7 @@ export async function PUT(
       },
     });
 
-    const budgets = await prisma.budget.findMany({ where: { tripId: id }, select: { budget: true } });
-const totalBudget = budgets.reduce(
-  (sum: number, b: { budget?: number }) => sum + (b.budget || 0),
-  0
-);
-
-    const expenses = await prisma.expense.findMany({
-      where: { tripId: id },
-      select: { amountPerTraveler: true },
-    });
-    const spentSoFar = expenses.reduce(
-  (sum: number, e: { amountPerTraveler?: number }) => sum + (e.amountPerTraveler || 0),
-  0
-);
+    const { totalBudget, spentSoFar } = await getTripFinancialSummary(id);
 
     return NextResponse.json({
       message: "Trip updated successfully",
@@ -169,7 +168,7 @@ const totalBudget = budgets.reduce(
   }
 }
 
-// 🔴 DELETE: eliminar un viaje y sus datos asociados
+// DELETE: remove a trip and its related data.
 export async function DELETE(
   req: Request,
   context: { params: Promise<{ tripId: string }> }
@@ -182,20 +181,19 @@ export async function DELETE(
       return NextResponse.json({ error: "Invalid tripId" }, { status: 400 });
     }
 
-    const { trip: tripAuth, error } = await verifyTripOwnership(id);
+    const { error } = await verifyTripOwnership(id);
     if (error) return error;
 
-    // Eliminar dependencias
     await prisma.budget.deleteMany({ where: { tripId: id } });
     await prisma.expense.deleteMany({ where: { tripId: id } });
     await prisma.itinerary.deleteMany({ where: { tripId: id } });
     await prisma.reservation.deleteMany({ where: { tripId: id } });
     await prisma.checklist.deleteMany({ where: { tripId: id } });
-
-    // Eliminar viaje
     await prisma.trip.delete({ where: { id } });
 
-    return NextResponse.json({ message: "Trip and related data deleted successfully" });
+    return NextResponse.json({
+      message: "Trip and related data deleted successfully",
+    });
   } catch (error) {
     console.error("DELETE /api/trips/[tripId] error:", error);
     return NextResponse.json({ error: "Failed to delete trip" }, { status: 500 });

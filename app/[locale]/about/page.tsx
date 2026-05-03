@@ -35,6 +35,38 @@ const t = locale === "es" ? es : en;
         <p className="text-gray-500 text-sm mt-8">
           {t.aboutpage.footer}
         </p>
+
+
+        {/* 📝 HOW IT WORKS */}
+ 
+        <section className="py-10 px-6 text-center">
+          <div className=" mx-auto grid  gap-8 text-[#000000]">
+            <h2 className="text-3xl font-bold text-[#000000]">
+  {t.how.title}
+</h2>
+  <div className=" p-2 flex flex-col items-center">
+    
+    <h3 className="font-semibold text-xl mb-2">{t.how.steps.one.title}</h3>
+    <p className="text-center">{t.how.steps.one.desc}</p>
+  </div>
+
+  <div className=" p-2 flex flex-col items-center">
+    
+    <h3 className="font-semibold text-xl mb-2">{t.how.steps.two.title}</h3>
+    <p className="text-center">{t.how.steps.two.desc}</p>
+  </div>
+
+  <div className="p-2 flex flex-col items-center">
+    
+    <h3 className="font-semibold text-xl mb-2">{t.how.steps.three.title}</h3>
+    <p className="text-center">{t.how.steps.three.desc}</p>
+  </div>
+</div>
+
+
+        </section>
+           
+ 
       </main>
         </SessionProvider>
     </>

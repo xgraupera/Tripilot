@@ -2,10 +2,22 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useSession, signOut } from "next-auth/react";
+import { signOut, useSession } from "next-auth/react";
 import { useState } from "react";
-import { Menu, X } from "lucide-react";
-import { useParams } from "next/navigation";
+import {
+  CheckSquare,
+  Home,
+  LayoutDashboard,
+  ListChecks,
+  LogOut,
+  MoreHorizontal,
+  Plus,
+  ReceiptText,
+  TicketCheck,
+  User,
+  WalletCards,
+  X,
+} from "lucide-react";
 import en from "@/i18n/en.json";
 import es from "@/i18n/es.json";
 
@@ -13,15 +25,19 @@ interface NavBarProps {
   tripId?: string;
 }
 
+type NavItem = {
+  href: string;
+  label: string;
+  icon: typeof Home;
+};
+
 export default function NavBar({ tripId }: NavBarProps) {
   const pathname = usePathname();
-  const params = useParams();
-
   const { data: session } = useSession();
-  const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
 
-      const segments = pathname?.split("/") || [];
+  const segments = pathname?.split("/") || [];
   const locale = segments[1] === "es" ? "es" : "en";
   const t = locale === "es" ? es : en;
 
@@ -30,154 +46,304 @@ export default function NavBar({ tripId }: NavBarProps) {
     return `/${locale}${path}`;
   }
 
-  const tripLinks = tripId
+  const tripLinks: NavItem[] = tripId
     ? [
-        { href: withLocale(`/dashboard/trip/${tripId}/main`), label: t.main },
-        { href: withLocale(`/dashboard/trip/${tripId}/budget`), label: t.budget },
-
-         { href: withLocale(`/dashboard/trip/${tripId}/reservations`), label: t.reservations },
-
-         { href: withLocale(`/dashboard/trip/${tripId}/expenses`), label: t.expenses},
+        {
+          href: withLocale(`/dashboard/trip/${tripId}/main`),
+          label: t.main,
+          icon: Home,
+        },
+        {
+          href: withLocale(`/dashboard/trip/${tripId}/budget`),
+          label: t.budget,
+          icon: WalletCards,
+        },
+        {
+          href: withLocale(`/dashboard/trip/${tripId}/reservations`),
+          label: t.reservations,
+          icon: TicketCheck,
+        },
+        {
+          href: withLocale(`/dashboard/trip/${tripId}/expenses`),
+          label: t.expenses,
+          icon: ReceiptText,
+        },
       ]
-               
     : [];
-    {/*
-        { href: withLocale(`/dashboard/trip/${tripId}/itinerary`), label: t.itinerary },
-        { href: withLocale(`/dashboard/trip/${tripId}/checklist`), label: t.checklist },
-         */}
 
-  const dropdownItems = [
-    ...tripLinks,
-    ...(tripLinks.length > 0 ? [{ divider: true }] : []),
-    { href: withLocale("/profile"), label: "Profile" },
-    { action: () => signOut({ callbackUrl: "/" }), label: "Logout" },
-  ];
+  const secondaryTripLinks: NavItem[] = tripId
+    ? [
+        {
+          href: withLocale(`/dashboard/trip/${tripId}/checklist`),
+          label: t.checklist,
+          icon: CheckSquare,
+        },
+        {
+          href: withLocale(`/dashboard/trip/${tripId}/itinerary`),
+          label: t.itinerary,
+          icon: ListChecks,
+        },
+      ]
+    : [];
 
-  const DropdownItem = ({ item }: any) => {
-    if (item.divider)
-      return <div className="border-t border-gray-200 my-1"></div>;
+  const userLabel =
+    session?.user?.name || session?.user?.email?.split("@")[0] || t.profile;
+  const initial = userLabel.charAt(0).toUpperCase();
 
-    if (item.href)
-      return (
-        <Link
-          href={item.href}
-          onClick={() => {
-            setProfileOpen(false);
-            setMenuOpen(false);
-          }}
-          className="px-4 py-2 hover:bg-[#DCC9A3] hover:text-[#001e42] rounded transition"
-        >
-          {item.label}
-        </Link>
-      );
+  const isActive = (href: string) => pathname === href;
 
-    if (item.action)
-      return (
-        <button
-          onClick={() => {
-            item.action();
-            setProfileOpen(false);
-            setMenuOpen(false);
-          }}
-          className="px-4 py-2 text-left hover:bg-[#DCC9A3] hover:text-[#001e42] rounded transition"
-        >
-          {item.label}
-        </button>
-      );
-
-    return null;
-  };
+  function closeMenus() {
+    setProfileOpen(false);
+    setMoreOpen(false);
+  }
 
   return (
-    <nav className="bg-[#001e42] text-white px-6 py-3 flex justify-between items-center fixed top-0 left-0 w-full z-50 shadow">
-      {/* Logo */}
-      <Link
-        href={withLocale("/dashboard")}
-        className="flex items-center gap-2 text-lg font-bold hover:text-[#DCC9A3] transition"
-      >
-        <img src="/icon.png" alt="Tripilot logo" className="w-6 h-6" />
-        <span>Tripilot</span>
-      </Link>
-
-      {/* Desktop */}
-      <div className="hidden md:flex items-center gap-4 ml-auto relative">
-        {tripLinks.map((link) => (
+    <>
+      <nav className="fixed left-0 top-0 z-50 w-full px-4 pt-4 md:px-8">
+        <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 rounded-3xl border border-zinc-200 bg-white/95 px-3 text-black shadow-sm backdrop-blur md:px-4">
           <Link
-            key={link.href}
-            href={link.href}
-            className={`hover:text-[#DCC9A3] transition ${
-              pathname === link.href ? "font-bold underline" : ""
-            }`}
+            href={withLocale("/dashboard")}
+            onClick={closeMenus}
+            className="flex min-w-0 items-center gap-3 rounded-2xl px-2 py-2 transition hover:bg-zinc-50"
           >
-            {link.label}
+            <img
+              src="/icon_black.png"
+              alt="Tripilot"
+              className="h-8 w-8 shrink-0"
+            />
+            <div className="hidden min-w-0 sm:block">
+              <p className="truncate text-sm font-extrabold leading-4">
+                Tripilot
+              </p>
+              <p className="truncate text-xs text-zinc-500">
+                {tripId ? t.tripmainpage.mainOverview : t.dashboard}
+              </p>
+            </div>
           </Link>
-        ))}
 
-        {session?.user?.email && (
-          <div className="relative">
-            <button
-              className="w-8 h-8 rounded-full bg-[#DCC9A3] text-[#001e42] font-bold flex items-center justify-center hover:brightness-90 transition"
-              onClick={() => setProfileOpen(!profileOpen)}
-            >
-              {(session.user.name?.[0] || session.user.email[0]).toUpperCase()}
-            </button>
+          {tripLinks.length > 0 && (
+            <div className="mx-auto hidden items-center gap-1 rounded-full bg-zinc-100 p-1 md:flex">
+              {tripLinks.map((link) => (
+                <NavPill
+                  key={link.href}
+                  item={link}
+                  active={isActive(link.href)}
+                  onClick={closeMenus}
+                />
+              ))}
+            </div>
+          )}
 
-            {profileOpen && (
-              <div className="absolute right-0 mt-4 w-44 bg-[#001e42] text-white rounded-lg shadow-lg flex flex-col z-50">
-                {dropdownItems.map((item, idx) => (
-                  <DropdownItem key={idx} item={item} />
-                ))}
-              </div>
+          <div className="ml-auto flex items-center gap-2">
+            {tripId && (
+              <Link
+                href={`${withLocale(`/dashboard/trip/${tripId}/expenses`)}?addExpense=1`}
+                onClick={closeMenus}
+                className="hidden h-10 items-center justify-center gap-2 rounded-full bg-black px-4 text-sm font-semibold text-white transition hover:bg-zinc-800 lg:inline-flex"
+              >
+                <Plus className="h-4 w-4" />
+                {t.expensespage.addExpense}
+              </Link>
             )}
-          </div>
-        )}
-      </div>
 
-      {/* Mobile */}
-      <div className="md:hidden ml-auto flex items-center gap-2 relative">
-        {session?.user?.email && (
-          <div className="relative">
-            <button
-              className="w-8 h-8 rounded-full bg-[#DCC9A3] text-[#001e42] font-bold flex items-center justify-center hover:brightness-90 transition"
-              onClick={() => setProfileOpen(!profileOpen)}
-            >
-              {session.user.email[0].toUpperCase()}
-            </button>
-
-            {profileOpen && (
-              <div className="absolute right-0 mt-4 w-44 bg-[#001e42] text-white rounded-lg shadow-lg flex flex-col z-50">
-                {dropdownItems.map((item, idx) => (
-                  <DropdownItem key={idx} item={item} />
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-{/*
-        <button onClick={() => setMenuOpen(!menuOpen)}>
-          {menuOpen ? <X size={28} /> : <Menu size={28} />}
-        </button>
-        */}
-      </div>
-
-{/*
-      {menuOpen && tripLinks.length > 0 && (
-        <div className="absolute top-14 left-0 w-full bg-[#001e42] text-white p-4 flex flex-col gap-2 md:hidden z-50">
-          {tripLinks.map((link) => (
             <Link
-              key={link.href}
-              href={link.href}
-              onClick={() => setMenuOpen(false)}
-              className={`block py-2 px-3 rounded hover:bg-[#DCC9A3] transition ${
-                pathname === link.href ? "font-bold underline" : ""
-              }`}
+              href={withLocale("/dashboard")}
+              onClick={closeMenus}
+              className="hidden h-10 items-center justify-center rounded-full border border-zinc-200 px-4 text-sm font-semibold text-zinc-600 transition hover:border-black hover:text-black md:inline-flex"
             >
-              {link.label}
+              <LayoutDashboard className="mr-2 h-4 w-4" />
+              {t.dashboard}
             </Link>
-          ))}
+
+            {session?.user?.email && (
+              <div className="relative">
+                <button
+                  onClick={() => {
+                    setProfileOpen((open) => !open);
+                    setMoreOpen(false);
+                  }}
+                  className="flex h-10 w-10 items-center justify-center rounded-full bg-black text-sm font-extrabold text-white transition hover:bg-zinc-800"
+                  aria-label={t.profile}
+                >
+                  {initial}
+                </button>
+
+                {profileOpen && (
+                  <div className="absolute right-0 mt-3 w-56 overflow-hidden rounded-2xl border border-zinc-200 bg-white p-2 text-black shadow-xl">
+                    <div className="px-3 py-2">
+                      <p className="truncate text-sm font-bold">{userLabel}</p>
+                      <p className="truncate text-xs text-zinc-500">
+                        {session.user.email}
+                      </p>
+                    </div>
+                    <div className="my-1 border-t border-zinc-100" />
+                    <MenuLink
+                      href={withLocale("/profile")}
+                      icon={User}
+                      label={t.profile}
+                      onClick={closeMenus}
+                    />
+                    <button
+                      onClick={() => signOut({ callbackUrl: `/${locale}` })}
+                      className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-semibold text-zinc-700 transition hover:bg-zinc-100 hover:text-black"
+                    >
+                      <LogOut className="h-4 w-4" />
+                      {t.logout}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
+      </nav>
+
+      {tripLinks.length > 0 && (
+        <nav className="fixed bottom-4 left-4 right-4 z-50 md:hidden">
+          <div className="mx-auto grid max-w-md grid-cols-5 items-center gap-1 rounded-3xl border border-zinc-200 bg-white/95 p-2 text-black shadow-2xl backdrop-blur">
+            {tripLinks.map((link) => (
+              <MobileNavItem
+                key={link.href}
+                item={link}
+                active={isActive(link.href)}
+                onClick={closeMenus}
+              />
+            ))}
+            <div className="relative">
+              <button
+                onClick={() => {
+                  setMoreOpen((open) => !open);
+                  setProfileOpen(false);
+                }}
+                className={`flex h-12 w-full flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-bold transition ${
+                  moreOpen
+                    ? "bg-black text-white"
+                    : "text-zinc-500 hover:bg-zinc-100 hover:text-black"
+                }`}
+              >
+                {moreOpen ? (
+                  <X className="h-4 w-4" />
+                ) : (
+                  <MoreHorizontal className="h-4 w-4" />
+                )}
+                {t.more}
+              </button>
+
+              {moreOpen && (
+                <div className="absolute bottom-16 right-0 w-56 rounded-2xl border border-zinc-200 bg-white p-2 text-black shadow-2xl">
+                  {secondaryTripLinks.map((link) => (
+                    <MenuLink
+                      key={link.href}
+                      href={link.href}
+                      icon={link.icon}
+                      label={link.label}
+                      active={isActive(link.href)}
+                      onClick={closeMenus}
+                    />
+                  ))}
+                  <div className="my-1 border-t border-zinc-100" />
+                  <MenuLink
+                    href={withLocale("/profile")}
+                    icon={User}
+                    label={t.profile}
+                    onClick={closeMenus}
+                  />
+                  <button
+                    onClick={() => signOut({ callbackUrl: `/${locale}` })}
+                    className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-semibold text-zinc-700 transition hover:bg-zinc-100 hover:text-black"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    {t.logout}
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </nav>
       )}
-         */}
-    </nav>
+    </>
+  );
+}
+
+function NavPill({
+  item,
+  active,
+  onClick,
+}: {
+  item: NavItem;
+  active: boolean;
+  onClick: () => void;
+}) {
+  const Icon = item.icon;
+
+  return (
+    <Link
+      href={item.href}
+      onClick={onClick}
+      className={`inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold transition ${
+        active
+          ? "bg-black text-white shadow-sm"
+          : "text-zinc-600 hover:bg-white hover:text-black"
+      }`}
+    >
+      <Icon className="h-4 w-4" />
+      {item.label}
+    </Link>
+  );
+}
+
+function MobileNavItem({
+  item,
+  active,
+  onClick,
+}: {
+  item: NavItem;
+  active: boolean;
+  onClick: () => void;
+}) {
+  const Icon = item.icon;
+
+  return (
+    <Link
+      href={item.href}
+      onClick={onClick}
+      className={`flex h-12 flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-bold transition ${
+        active
+          ? "bg-black text-white"
+          : "text-zinc-500 hover:bg-zinc-100 hover:text-black"
+      }`}
+    >
+      <Icon className="h-4 w-4" />
+      <span className="max-w-full truncate px-1">{item.label}</span>
+    </Link>
+  );
+}
+
+function MenuLink({
+  href,
+  icon: Icon,
+  label,
+  active = false,
+  onClick,
+}: {
+  href: string;
+  icon: typeof Home;
+  label: string;
+  active?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <Link
+      href={href}
+      onClick={onClick}
+      className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold transition ${
+        active
+          ? "bg-black text-white"
+          : "text-zinc-700 hover:bg-zinc-100 hover:text-black"
+      }`}
+    >
+      <Icon className="h-4 w-4" />
+      {label}
+    </Link>
   );
 }

@@ -1,84 +1,80 @@
 "use client";
 
-import { useSession } from "@/types/hooks/useSession"; // tu hook
-import { signIn } from "next-auth/react";
-import { useRouter } from "next/navigation";
 import NavBar from "@/components/NavBar";
-import { useParams } from "next/navigation";
-import { useState, useEffect } from "react";
+import { showToast } from "@/components/ui/feedback";
+import { useSession } from "@/types/hooks/useSession";
+import en from "@/i18n/en.json";
+import es from "@/i18n/es.json";
+import { signOut } from "next-auth/react";
+import { useParams, useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import {
+  ArrowLeft,
+  CreditCard,
+  Crown,
+  LogOut,
+  Mail,
+  Save,
+  ShieldCheck,
+  User,
+} from "lucide-react";
 
 export default function ProfileContent() {
   const { data: session, status } = useSession();
   const router = useRouter();
   const params = useParams();
-  const locale = params?.locale || "en";
+  const locale = params?.locale === "es" ? "es" : "en";
+  const t = locale === "es" ? es : en;
+  const copy = t.profilePage;
 
-  
-  const [name, setName] = useState("");        // Nombre editable
-  const [password1, setPassword1] = useState(""); // Contraseña nueva
-  const [password2, setPassword2] = useState(""); // Confirmación
-  const [changesMade, setChangesMade] = useState(false);
+  const [name, setName] = useState("");
+  const [password1, setPassword1] = useState("");
+  const [password2, setPassword2] = useState("");
+  const [saving, setSaving] = useState(false);
 
-
-  const goPremium = async () => {
-  const res = await fetch("/api/pay/subscription", { method: "POST" });
-
-if (!res.ok) {
-  console.error(await res.text());
-  alert("Subscription failed");
-  return;
-}
-
-const data = await res.json();
-
-if (!data.url) {
-  console.error(data);
-  alert("No checkout URL returned");
-  return;
-}
-
-window.location.href = data.url;
-
-};
-
-  // Inicializar nombre cuando carga la sesión
   useEffect(() => {
     if (session?.user?.name) setName(session.user.name);
-    
   }, [session]);
 
-  // Detectar cambios para habilitar botón
-  useEffect(() => {
-    if (!session) return;
+  const userLabel = session?.user?.name || session?.user?.email || copy.profile;
+  const initial = userLabel.charAt(0).toUpperCase();
+  const isPremium = Boolean((session?.user as any)?.isPremium);
+
+  const changesMade = useMemo(() => {
+    if (!session) return false;
     const passwordChanged = password1.length > 0 || password2.length > 0;
-    setChangesMade(name !== (session.user?.name || "") || passwordChanged);
+    return name !== (session.user?.name || "") || passwordChanged;
   }, [name, password1, password2, session]);
 
-  if (status === "loading")
-    return (
-      <>
-        <NavBar />
-        <p className="p-8 bg-gray-50 text-center pt-20">Loading...</p>
-      </>
-    );
+  async function goPremium() {
+    const res = await fetch("/api/pay/subscription", { method: "POST" });
 
-  if (!session)
-    return (
-      <>
-        <NavBar />
-        <p className="p-8 bg-gray-50 text-center pt-20">
-          You need to be logged in.
-        </p>
-      </>
-    );
-
-  // Función para guardar cambios
-  const saveProfile = async () => {
-    if (password1 !== password2) {
-      alert("Passwords do not match!");
+    if (!res.ok) {
+      console.error(await res.text());
+      showToast({ title: copy.subscriptionFailed, variant: "error" });
       return;
     }
 
+    const data = await res.json();
+
+    if (!data.url) {
+      console.error(data);
+      showToast({ title: copy.noCheckoutUrl, variant: "error" });
+      return;
+    }
+
+    window.location.href = data.url;
+  }
+
+  async function saveProfile() {
+    if (!session?.user?.email) return;
+
+    if (password1 !== password2) {
+      showToast({ title: copy.passwordMismatch, variant: "warning" });
+      return;
+    }
+
+    setSaving(true);
     try {
       const res = await fetch("/api/profile/update", {
         method: "POST",
@@ -86,158 +82,299 @@ window.location.href = data.url;
         body: JSON.stringify({
           email: session.user.email,
           name,
-          password: password1 || undefined, // solo si se cambió
+          password: password1 || undefined,
         }),
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Error updating profile");
+      if (!res.ok) throw new Error(data.error || copy.profileError);
 
-      alert("Profile updated ✅");
+      showToast({ title: copy.profileUpdated, variant: "success" });
       setPassword1("");
       setPassword2("");
-
-      // Refrescar sesión para actualizar nombre en NavBar
-      signIn("credentials", {
-        redirect: false,
-        email: session.user.email,
-        password: password1 || undefined,
-      });
     } catch (err: any) {
       console.error(err);
-      alert(err.message || "Server error");
+      showToast({ title: err.message || copy.serverError, variant: "error" });
+    } finally {
+      setSaving(false);
     }
-  };
-
-  const openBillingPortal = async () => {
-  const res = await fetch("/api/stripe/portal", { method: "POST" });
-
-  if (!res.ok) {
-    console.error(await res.text());
-    alert("Failed to open billing portal");
-    return;
   }
 
-  const data = await res.json();
+  async function openBillingPortal() {
+    const res = await fetch("/api/stripe/portal", { method: "POST" });
 
-  if (!data.url) {
-    alert("No portal URL returned");
-    return;
+    if (!res.ok) {
+      console.error(await res.text());
+      showToast({ title: copy.portalFailed, variant: "error" });
+      return;
+    }
+
+    const data = await res.json();
+
+    if (!data.url) {
+      showToast({ title: copy.noPortalUrl, variant: "error" });
+      return;
+    }
+
+    window.location.href = data.url;
   }
 
-  window.location.href = data.url;
-};
+  if (status === "loading") {
+    return (
+      <>
+        <NavBar />
+        <main className="min-h-screen bg-zinc-50 px-6 pt-28 text-center text-black md:px-10">
+          <p className="mx-auto max-w-md rounded-2xl border border-zinc-200 bg-white p-6 text-zinc-600 shadow-sm">
+            {copy.loading}
+          </p>
+        </main>
+      </>
+    );
+  }
 
-
+  if (!session) {
+    return (
+      <>
+        <NavBar />
+        <main className="min-h-screen bg-zinc-50 px-6 pt-28 text-center text-black md:px-10">
+          <section className="mx-auto max-w-md rounded-3xl border border-zinc-200 bg-white p-8 shadow-sm">
+            <h1 className="text-2xl font-extrabold">{copy.needLogin}</h1>
+            <button
+              onClick={() => router.push(`/${locale}/login`)}
+              className="mt-6 h-11 rounded-full bg-black px-5 text-sm font-semibold text-white transition hover:bg-zinc-800"
+            >
+              {copy.goLogin}
+            </button>
+          </section>
+        </main>
+      </>
+    );
+  }
 
   return (
     <>
       <NavBar />
-
-      <main className="p-8 bg-gray-50 text-center space-y-8 pt-20">
-        <h1 className="text-3xl font-bold mb-6 text-[#001e42]">
-          Your Profile
-        </h1>
-
-        {/* Cuadrado blanco */}
-        <div className="max-w-lg mx-auto bg-white p-6 rounded-2xl shadow-md space-y-4 text-left">
-
-          {/* Email no editable */}
-          <div className="mb-4">
-            <label className="block mb-1 font-semibold">Email</label>
-            <input
-              type="email"
-              value={session.user?.email || ""}
-              disabled
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 bg-gray-100 cursor-not-allowed"
-            />
-          </div>
-
-          {/* Grid para nombre y contraseña */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-            <div className="sm:col-span-2">
-              <label className="block mb-1 font-semibold">Name</label>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full border border-gray-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-[#DCC9A3] focus:border-transparent"
-                placeholder="Enter your name"
-              />
-            </div>
-
+      <main className="min-h-screen bg-zinc-50 px-6 pt-28 pb-16 text-black md:px-10">
+        <section className="mx-auto max-w-7xl space-y-8">
+          <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
             <div>
-              <label className="block mb-1 font-semibold">New Password</label>
-              <input
-                type="password"
-                placeholder="Password"
-                value={password1}
-                onChange={(e) => setPassword1(e.target.value)}
-                className="w-full border border-gray-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-[#DCC9A3] focus:border-transparent"
-              />
+              <p className="mb-2 text-sm font-semibold uppercase tracking-[0.22em] text-zinc-500">
+                Tripilot
+              </p>
+              <h1 className="text-4xl font-extrabold tracking-tight">
+                {copy.title}
+              </h1>
+              <p className="mt-3 max-w-2xl text-lg leading-8 text-zinc-600">
+                {copy.intro}
+              </p>
             </div>
-
-            <div>
-              <label className="block mb-1 font-semibold">Confirm Password</label>
-              <input
-                type="password"
-                placeholder="Confirm password"
-                value={password2}
-                onChange={(e) => setPassword2(e.target.value)}
-                className="w-full border border-gray-200 rounded-lg px-3 py-2 focus:ring-2 focus:ring-[#DCC9A3] focus:border-transparent"
-              />
-            </div>
-          </div>
-
-          {/* Botones */}
-          <div className="space-y-2">
             <button
-              
-              onClick={saveProfile}
-              className={`w-full flex-1 bg-[#001e42] text-white py-2.5 rounded-lg hover:bg-[#DCC9A3] transition disabled:opacity-60"
-              }`}
+              onClick={() => router.push(`/${locale}/dashboard`)}
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-zinc-300 bg-white px-5 text-sm font-semibold text-black transition hover:border-black"
             >
-              Save Changes
-            </button>
-
-            <button
-              onClick={() => router.push(`/${locale}/dashboard`)} 
-            
-              className="w-full bg-gray-200 text-gray-800 py-2.5 rounded-lg hover:bg-gray-300 transition"
-            >
-              ← Back to Dashboard
+              <ArrowLeft className="h-4 w-4" />
+              {copy.backDashboard}
             </button>
           </div>
-        </div>
 
-         {/* Cuadrado blanco */}
-        <div className="max-w-lg mx-auto bg-white p-6 rounded-2xl shadow-md space-y-4 text-left">
-          <label className="block mb-1 font-semibold">Manage Subscriptions</label>
-        {session.user.isPremium ? (
-  <p className="text-green-600 font-semibold">
-    🌟 Premium active
-  </p>
-) : (
-  <button
-    onClick={goPremium}
-    className="w-full flex-1 bg-[#001e42] text-white py-2.5 rounded-lg hover:bg-[#DCC9A3] transition disabled:opacity-60"
-    
-  >
-    Upgrade to Premium
-  </button>
-)}
+          <div className="grid items-start gap-6 lg:grid-cols-[0.75fr_1.25fr]">
+            <aside className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
+              <div className="flex items-center gap-4">
+                <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-black text-2xl font-extrabold text-white">
+                  {initial}
+                </div>
+                <div className="min-w-0">
+                  <h2 className="truncate text-2xl font-extrabold">
+                    {userLabel}
+                  </h2>
+                  <p className="truncate text-sm text-zinc-500">
+                    {session.user?.email}
+                  </p>
+                </div>
+              </div>
 
-{session.user.isPremium && (
-  <button
-    onClick={openBillingPortal}
-    className="w-full flex-1 bg-[#001e42] text-white py-2.5 rounded-lg hover:bg-[#DCC9A3] transition disabled:opacity-60"
-  >
-    Manage subscription
-  </button>
-)}
+              <div className="mt-6 grid gap-3">
+                <StatusRow
+                  icon={Mail}
+                  label={copy.email}
+                  value={session.user?.email || "-"}
+                />
+                <StatusRow
+                  icon={ShieldCheck}
+                  label={copy.accountStatus}
+                  value={isPremium ? copy.premiumActive : copy.standardPlan}
+                />
+              </div>
 
-</div>
+              <button
+                onClick={() => signOut({ callbackUrl: `/${locale}` })}
+                className="mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border border-zinc-300 bg-white px-5 text-sm font-semibold text-black transition hover:border-black"
+              >
+                <LogOut className="h-4 w-4" />
+                {copy.logout}
+              </button>
+            </aside>
+
+            <div className="space-y-6">
+              <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
+                <div className="mb-6 flex items-center gap-3">
+                  <div className="grid h-10 w-10 place-items-center rounded-full bg-zinc-100">
+                    <User className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-2xl font-extrabold">
+                      {copy.personalDetails}
+                    </h2>
+                    <p className="text-sm text-zinc-500">
+                      {copy.personalDetailsHint}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field
+                    label={copy.email}
+                    value={session.user?.email || ""}
+                    disabled
+                  />
+                  <Field
+                    label={copy.name}
+                    value={name}
+                    onChange={setName}
+                    placeholder={copy.namePlaceholder}
+                  />
+                  <Field
+                    label={copy.newPassword}
+                    type="password"
+                    value={password1}
+                    onChange={setPassword1}
+                    placeholder={copy.passwordPlaceholder}
+                  />
+                  <Field
+                    label={copy.confirmPassword}
+                    type="password"
+                    value={password2}
+                    onChange={setPassword2}
+                    placeholder={copy.confirmPasswordPlaceholder}
+                  />
+                </div>
+
+                <button
+                  onClick={saveProfile}
+                  disabled={!changesMade || saving}
+                  className="mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-black px-5 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Save className="h-4 w-4" />
+                  {saving ? copy.saving : copy.saveChanges}
+                </button>
+              </section>
+
+              <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
+                <div className="mb-6 flex items-center gap-3">
+                  <div className="grid h-10 w-10 place-items-center rounded-full bg-zinc-100">
+                    <Crown className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-2xl font-extrabold">
+                      {copy.subscription}
+                    </h2>
+                    <p className="text-sm text-zinc-500">
+                      {copy.subscriptionHint}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-4">
+                  <p className="text-sm font-semibold text-zinc-500">
+                    {copy.currentPlan}
+                  </p>
+                  <p className="mt-1 text-2xl font-extrabold">
+                    {isPremium ? copy.premiumActive : copy.standardPlan}
+                  </p>
+                </div>
+
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  {!isPremium && (
+                    <button
+                      onClick={goPremium}
+                      className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-black px-5 text-sm font-semibold text-white transition hover:bg-zinc-800"
+                    >
+                      <Crown className="h-4 w-4" />
+                      {copy.upgrade}
+                    </button>
+                  )}
+
+                  {isPremium && (
+                    <button
+                      onClick={openBillingPortal}
+                      className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-black px-5 text-sm font-semibold text-white transition hover:bg-zinc-800"
+                    >
+                      <CreditCard className="h-4 w-4" />
+                      {copy.manageSubscription}
+                    </button>
+                  )}
+                </div>
+              </section>
+            </div>
+          </div>
+        </section>
       </main>
     </>
+  );
+}
+
+function Field({
+  label,
+  value,
+  onChange,
+  type = "text",
+  placeholder,
+  disabled = false,
+}: {
+  label: string;
+  value: string;
+  onChange?: (value: string) => void;
+  type?: string;
+  placeholder?: string;
+  disabled?: boolean;
+}) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-sm font-medium text-zinc-700">
+        {label}
+      </span>
+      <input
+        type={type}
+        value={value}
+        disabled={disabled}
+        placeholder={placeholder}
+        onChange={(event) => onChange?.(event.target.value)}
+        className="h-11 w-full rounded-xl border border-zinc-300 bg-zinc-50 px-3 outline-none transition focus:border-black focus:bg-white disabled:cursor-not-allowed disabled:border-zinc-200 disabled:bg-zinc-100 disabled:text-zinc-500"
+      />
+    </label>
+  );
+}
+
+function StatusRow({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: typeof Mail;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="grid grid-cols-[36px_1fr] gap-3 rounded-2xl border border-zinc-200 bg-zinc-50 p-3">
+      <div className="grid h-9 w-9 place-items-center rounded-full bg-white">
+        <Icon className="h-4 w-4" />
+      </div>
+      <div className="min-w-0">
+        <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
+          {label}
+        </p>
+        <p className="truncate text-sm font-bold text-black">{value}</p>
+      </div>
+    </div>
   );
 }

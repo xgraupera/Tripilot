@@ -46,8 +46,8 @@ export async function POST() {
           quantity: 1,
         },
       ],
-      success_url: `${process.env.NEXT_PUBLIC_URL}/profile?premium=1`,
-      cancel_url: `${process.env.NEXT_PUBLIC_URL}/profile`,
+      success_url: `${process.env.NEXTAUTH_URL}/dashboard/profile?success=1`,
+cancel_url: `${process.env.NEXTAUTH_URL}/dashboard/profile?canceled=1`,
     });
 
     return Response.json({ url: checkout.url });

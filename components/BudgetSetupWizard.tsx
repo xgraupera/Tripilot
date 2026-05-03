@@ -1,251 +1,218 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
+import { Info, WalletCards } from "lucide-react";
+import en from "@/i18n/en.json";
+import es from "@/i18n/es.json";
+
+type BudgetCategory = {
+  key: string;
+  type: "fixed" | "variable" | "mixed";
+  group: "main" | "extra";
+};
 
 interface Props {
   tripId: number;
+  locale?: string;
+  defaults?: Record<string, number>;
   onComplete: (totalBudget: number) => void;
 }
 
-const MAIN_CATEGORIES = [
-  { key: "Flights", label: "Flights ✈️" },
-  { key: "Accommodation", label: "Accommodation 🏨" },
-  { key: "Meals", label: "Meals 🍽️" },
-  { key: "Activities", label: "Activities 🎟️" },
-  { key: "Transport", label: "Transport 🚆" },
-  { key: "Others", label: "Others 📦" },
+const BUDGET_CATEGORIES: BudgetCategory[] = [
+  { key: "Flights", type: "fixed", group: "main" },
+  { key: "Accommodation", type: "mixed", group: "main" },
+  { key: "Internal Transport", type: "mixed", group: "main" },
+  { key: "Activities", type: "mixed", group: "main" },
+  { key: "Meals", type: "variable", group: "main" },
+  { key: "Health", type: "fixed", group: "extra" },
+  { key: "Documentation", type: "fixed", group: "extra" },
+  { key: "Technology/SIM", type: "mixed", group: "extra" },
+  { key: "Others", type: "mixed", group: "extra" },
 ];
 
-const EXTRA_CATEGORIES = [
-  { key: "Health", label: "Health 🏥" },
-  { key: "Documentation", label: "Documentation 📄" },
-  { key: "Technology", label: "Technology / SIM 📱" },
-];
-
-export default function BudgetSetupWizard({ tripId, onComplete }: Props) {
-  const [step, setStep] = useState(1);
-  const [total, setTotal] = useState(0);
+export default function BudgetSetupWizard({
+  tripId,
+  locale = "en",
+  defaults,
+  onComplete,
+}: Props) {
+  const t = locale === "es" ? es : en;
   const [saving, setSaving] = useState(false);
-
-  const [mainCategories, setMainCategories] = useState(
-    MAIN_CATEGORIES.map(c => ({ ...c, value: 0 }))
+  const [values, setValues] = useState<Record<string, number>>(() =>
+    BUDGET_CATEGORIES.reduce(
+      (acc, category) => ({
+        ...acc,
+        [category.key]: defaults?.[category.key] ?? 0,
+      }),
+      {}
+    )
   );
 
-  const [extraCategories, setExtraCategories] = useState(
-    EXTRA_CATEGORIES.map(c => ({ ...c, value: 0 }))
+  const total = useMemo(
+    () =>
+      BUDGET_CATEGORIES.reduce(
+        (sum, category) => sum + (Number(values[category.key]) || 0),
+        0
+      ),
+    [values]
   );
 
-  function resetMainCategories() {
-    setMainCategories(MAIN_CATEGORIES.map(c => ({ ...c, value: 0 })));
-  }
-
-  function resetExtraCategories() {
-    setExtraCategories(EXTRA_CATEGORIES.map(c => ({ ...c, value: 0 })));
-  }
-
-  useEffect(() => {
-    const sum = [...mainCategories, ...extraCategories].reduce(
-      (acc, c) => acc + (Number(c.value) || 0),
-      0
-    );
-    setTotal(sum);
-  }, [mainCategories, extraCategories]);
-
-  function updateMainCategory(index: number, value: number) {
-    setMainCategories(prev =>
-      prev.map((c, i) => (i === index ? { ...c, value } : c))
-    );
-  }
-
-  function updateExtraCategory(index: number, value: number) {
-    setExtraCategories(prev =>
-      prev.map((c, i) => (i === index ? { ...c, value } : c))
-    );
+  function updateCategory(key: string, value: string) {
+    setValues((current) => ({ ...current, [key]: Number(value) || 0 }));
   }
 
   async function finish() {
     setSaving(true);
+    try {
+      const res = await fetch("/api/budget/setup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tripId,
+          categories: BUDGET_CATEGORIES.map((category) => ({
+            key: category.key,
+            value: values[category.key] || 0,
+          })),
+        }),
+      });
 
-    await fetch("/api/budget/setup", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        tripId,
-        total,
-        categories: [...mainCategories, ...extraCategories],
-      }),
-    });
-
-    onComplete(total);
+      if (res.ok) onComplete(total);
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center">
-      <div className="bg-white rounded-xl p-8 w-full max-w-xl space-y-6 animate-fadeIn">
-
-        <p className="text-sm text-gray-400 text-center">
-          Step {step} of 5
-        </p>
-
-        {/* STEP 1 INTRO */}
-        {step === 1 && (
-          <>
-            <h2 className="text-2xl font-bold text-center">💰 Welcome to Tripilot</h2>
-            <p className="text-gray-600 text-justify">
-              We’ll be your tip financial copilot to help you avoid overspending on the go.
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/45 px-4 backdrop-blur-sm">
+      <section className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-zinc-200 bg-[#fafafa] p-6 shadow-2xl">
+        
+          <div className="mb-6 flex flex-col gap-4">
+          <div>
+            <p className="mb-2 text-sm font-semibold uppercase tracking-[0.2em] text-zinc-500">
+              {t.tripmainpage.budgetSetupEyebrow}
             </p>
-
-            <button
-              className="w-full bg-[#001e42] text-white py-2.5 rounded-lg"
-              onClick={() => setStep(2)}
-            >
-              Continue
-            </button>
-          </>
-        )}
-
-        {/* STEP 2 TUTORIAL */}
-        {step === 2 && (
-          <>
-            <h2 className="text-xl font-semibold text-center">🔮 How the Forecast works</h2>
-
-            <ul className="space-y-3 text-sm text-gray-600 text-justify">
-              <li><b>Budget Forecast</b> predicts your final trip cost based on your current spending pace.</li>
-              <li>• Add <b>Reservations</b> for prepaid costs. Check them as confirmed, when you pay the reservation so it becomes a real expense.</li>
-              <li>• Add <b>Expenses</b> during the trip for daily spending.</li>
-             
+            <h2 className="text-2xl font-extrabold text-black">
+              {t.tripmainpage.budgetSetupTitle}
+            </h2>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-zinc-600">
+              {t.tripmainpage.budgetSetupIntro}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+            <p className="mb-3 flex items-center gap-2 text-sm font-bold text-black">
+              <Info className="h-4 w-4" />
+              {t.tripmainpage.budgetSetupTipsTitle}
+            </p>
+            <ul className="space-y-2 text-sm leading-6 text-zinc-600">
+              <li>{t.tripmainpage.budgetSetupTipAllTravelers}</li>
+              <li>{t.tripmainpage.budgetSetupTipReservations}</li>
+              <li>{t.tripmainpage.budgetSetupTipExpenses}</li>
+              <li>{t.tripmainpage.budgetSetupTipCategories}</li>
             </ul>
+          </div>
+          <div className="mx-auto w-full max-w-xs rounded-md border border-zinc-200 bg-white p-4 text-center">
+    <WalletCards className="mx-auto mb-2 h-5 w-5 text-black" />
+    <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
+      {t.tripmainpage.budgetSetupTotal}
+    </p>
+    <p className="text-2xl font-extrabold">{total.toFixed(2)} EUR</p>
+  </div>
+        </div>
 
-            <div className="bg-gray-50 p-4 rounded-lg text-sm">
-              <p className="font-medium mb-2 text-justify">Expenses Category Types:</p>
-              <p>• Fixed → prepaid before trip (flights, documentation...)</p>
-              <p>• Mixed → some prepaid + some daily (activities, transport...)</p>
-              <p>• Variable → only daily spending (meals...)</p>
-            </div>
+        <BudgetGroup
+          title={t.tripmainpage.budgetSetupMain}
+          categories={BUDGET_CATEGORIES.filter((c) => c.group === "main")}
+          values={values}
+          t={t}
+          onChange={updateCategory}
+        />
 
-            <button
-              className="w-full bg-[#001e42] text-white py-2.5 rounded-lg"
-              onClick={() => setStep(3)}
-            >
-              Set Budgets
-            </button>
-          </>
-        )}
+        <BudgetGroup
+          title={t.tripmainpage.budgetSetupExtra}
+          categories={BUDGET_CATEGORIES.filter((c) => c.group === "extra")}
+          values={values}
+          t={t}
+          onChange={updateCategory}
+        />
 
-        {/* STEP 3 MAIN CATEGORIES */}
-        {step === 3 && (
-          <>
-            <h2 className="text-xl font-semibold text-center">💰 Main Budget Categories</h2>
-            <p className="text-gray-500 text-sm">
-              Rough estimates are enough. You can edit them later.
-            </p>
+        <button
+          onClick={finish}
+          disabled={saving}
+          className="mt-6 h-11 w-full rounded-full bg-black font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-60"
+        >
+          {saving
+            ? t.tripmainpage.budgetSetupSaving
+            : t.tripmainpage.budgetSetupSave}
+        </button>
+      </section>
+    </div>
+  );
+}
 
-            <div className="grid grid-cols-2 gap-4">
-              {mainCategories.map((c, i) => (
-                <div key={c.key}>
-                  <label className="block text-sm mb-1">{c.label}</label>
-                  <input
-                    type="number"
-                    className="w-full border rounded-lg p-2"
-                    value={c.value || ""}
-                    onChange={(e) =>
-                      updateMainCategory(i, Number(e.target.value) || 0)
-                    }
-                  />
-                </div>
-              ))}
-            </div>
-
-            <p className="text-sm">Estimated trip Budget: <b>{total.toFixed(2)} €</b></p>
-
-            <div className="flex gap-3">
-              <button
-                className="flex-1 border py-2.5 rounded-lg"
-                onClick={() => {
-                  resetMainCategories();
-                  setStep(4);
-                }}
-              >
-                Skip
-              </button>
-              <button
-                className="flex-1 bg-[#001e42] text-white py-2.5 rounded-lg"
-                onClick={() => setStep(4)}
-              >
-                Continue
-              </button>
-            </div>
-          </>
-        )}
-
-        {/* STEP 4 EXTRA */}
-        {step === 4 && (
-          <>
-            <h2 className="text-xl font-semibold text-center">💰 Extra categories (optional)</h2>
-            <p className="text-gray-500 text-sm">
-              You can add or remove categories later.
-            </p>
-
-            <div className="grid grid-cols-2 gap-4">
-              {extraCategories.map((c, i) => (
-                <div key={c.key}>
-                  <label className="block text-sm mb-1">{c.label}</label>
-                  <input
-                    type="number"
-                    className="w-full border rounded-lg p-2"
-                    value={c.value || ""}
-                    onChange={(e) =>
-                      updateExtraCategory(i, Number(e.target.value) || 0)
-                    }
-                  />
-                </div>
-              ))}
-            </div>
-
-            <p className="text-sm">Estimated trip Budget: <b>{total.toFixed(2)} €</b></p>
-
-            <div className="flex gap-3">
-              <button
-                className="flex-1 border py-2.5 rounded-lg"
-                onClick={() => {
-                  resetExtraCategories();
-                  setStep(5);
-                }}
-              >
-                Skip
-              </button>
-              <button
-                className="flex-1 bg-[#001e42] text-white py-2.5 rounded-lg"
-                onClick={() => setStep(5)}
-              >
-                Continue
-              </button>
-            </div>
-          </>
-        )}
-
-        {/* STEP 5 FINISH */}
-        {step === 5 && (
-          <>
-            <h2 className="text-2xl font-bold text-center">🎉 Budget ready </h2>
-            <p className="text-gray-600 text-sm space-y-2 text-justify">
-             
-              <span >💡 Tip: Add <b>Reservations</b> before and <b>Expenses</b> during the trip for more accurate forecasts.</span>
-              <br />
-              <p className="text-gray-600 text-sm space-y-2 text-justify">You can edit Budgets and Categories anytime.</p>
-            </p>
-            
-
-            <button
-              disabled={saving}
-              className="w-full bg-[#001e42] text-white py-2.5 rounded-lg mt-4"
-              onClick={finish}
-            >
-              {saving ? "Saving..." : "Start Tracking"}
-            </button>
-          </>
-        )}
+function BudgetGroup({
+  title,
+  categories,
+  values,
+  t,
+  onChange,
+}: {
+  title: string;
+  categories: BudgetCategory[];
+  values: Record<string, number>;
+  t: typeof es;
+  onChange: (key: string, value: string) => void;
+}) {
+  return (
+    <div className="mt-5">
+      <h3 className="mb-3 text-sm font-bold uppercase tracking-wide text-zinc-500">
+        {title}
+      </h3>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {categories.map((category) => (
+          <label
+            key={category.key}
+            className="rounded-2xl border border-zinc-200 bg-white p-4"
+          >
+            <span className="flex items-center justify-between gap-3">
+              <span className="font-semibold text-black">
+                {categoryLabel(category.key, t)}
+              </span>
+              <span className="rounded-full bg-zinc-100 px-2 py-1 text-xs font-semibold text-zinc-600">
+                {category.type === "fixed" && t.budgetpage.fixedCost}
+                {category.type === "variable" && t.budgetpage.variableCost}
+                {category.type === "mixed" && t.budgetpage.mixedCost}
+              </span>
+            </span>
+            <input
+              type="number"
+              min={0}
+              step="0.01"
+              value={values[category.key] || ""}
+              onChange={(event) =>
+                onChange(category.key, event.target.value)
+              }
+              className="mt-3 h-11 w-full rounded-xl border border-zinc-300 bg-zinc-50 px-3 outline-none transition focus:border-black focus:bg-white"
+              placeholder="0"
+            />
+          </label>
+        ))}
       </div>
     </div>
   );
+}
+
+function categoryLabel(key: string, t: typeof es) {
+  const labels: Record<string, string> = {
+    Flights: t.categories.flights,
+    Accommodation: t.categories.accommodation,
+    "Internal Transport": t.categories.internal_transport,
+    Health: t.categories.health,
+    Documentation: t.categories.documentation,
+    Activities: t.categories.activities,
+    Meals: t.categories.meals,
+    "Technology/SIM": t.categories.technology_sim,
+    Others: t.categories.others,
+  };
+
+  return labels[key] || key;
 }

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { verifyTripOwnership } from "@/lib/auth";
 
 const CATEGORY_TYPE_MAP: Record<string, "fixed" | "variable" | "mixed"> = {
   Flights: "fixed",
@@ -22,25 +23,34 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Invalid data" }, { status: 400 });
     }
 
-    // Crear / actualizar budgets
-    await prisma.budget.deleteMany({ where: { tripId } });
+    const { trip, error } = await verifyTripOwnership(Number(tripId));
+    if (error) return error;
 
-    await prisma.budget.createMany({
-  data: categories.map((c) => ({
-    tripId,
-    category: c.key,
-    budget: Number(c.value) || 0,
-    spent: 0,
-    overbudget: 0,
-    percentage: 0,
-    type: CATEGORY_TYPE_MAP[c.key] ?? "mixed",
-  })),
-});
+    // Crear / actualizar budgets
+    await prisma.budget.deleteMany({ where: { tripId: trip.id } });
+
+    const selectedCategories = categories.filter(
+      (category) => Number(category.value) > 0
+    );
+
+    if (selectedCategories.length > 0) {
+      await prisma.budget.createMany({
+        data: selectedCategories.map((category) => ({
+          tripId: trip.id,
+          category: category.key,
+          budget: Number(category.value) || 0,
+          spent: 0,
+          overbudget: 0,
+          percentage: 0,
+          type: CATEGORY_TYPE_MAP[category.key] ?? "mixed",
+        })),
+      });
+    }
 
 
     // Marcar wizard como completado
     await prisma.trip.update({
-      where: { id: tripId },
+      where: { id: trip.id },
       data: { hasCompletedBudgetSetup: true },
     });
 

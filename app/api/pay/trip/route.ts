@@ -46,8 +46,8 @@ if (!customerId) {
           quantity: 1,
         },
       ],
-      success_url: `${process.env.NEXT_PUBLIC_URL}/en/dashboard/trip/${tripId}?paid=1`,
-cancel_url: `${process.env.NEXT_PUBLIC_URL}/en/dashboard/trip/${tripId}`,
+      success_url: `${process.env.NEXTAUTH_URL}/dashboard/trip/${tripId}/main?paid=1`,
+cancel_url: `${process.env.NEXTAUTH_URL}/dashboard/trip/${tripId}/main`,
       metadata: { tripId: String(tripId) },
       customer: customerId,
     });

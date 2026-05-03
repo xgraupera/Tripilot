@@ -1,14 +1,9 @@
 import type { ReactNode } from "react";
-import { Poppins } from "next/font/google";
 import FooterBar from "@/components/FooterBar";
+import { FeedbackHost } from "@/components/ui/feedback";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { supportedLocales } from "@/i18n/locales";
 import { notFound } from "next/navigation";
-
-const poppins = Poppins({
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700"],
-});
 
 export default async function LocaleLayout({
   children,
@@ -23,7 +18,7 @@ export default async function LocaleLayout({
     notFound();
   }
   return (
-    <div className={`${poppins.className} flex flex-col min-h-screen`}>
+    <div className="flex flex-col min-h-screen font-sans">
       <main
         className="
           flex-1
@@ -37,6 +32,7 @@ export default async function LocaleLayout({
       </main>
 
       <FooterBar />
+      <FeedbackHost />
       <SpeedInsights />
     </div>
   );

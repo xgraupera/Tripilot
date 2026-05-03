@@ -1,12 +1,42 @@
 // lib/forecast/budgetForecast.ts
 
+type ReservationLike = {
+  amount?: number | null;
+  confirmed?: boolean | null;
+};
+
 export type BudgetCategory = {
   category: string;
   budget: number;
   spent: number;
-  planned: number; // confirmed reservations
-  reservations: any[]; // all reservations
+  planned: number;
+  reservations: ReservationLike[];
   type: "fixed" | "variable" | "mixed";
+};
+
+export type ForecastAlertKind =
+  | "missing_budget"
+  | "reservations_over_budget"
+  | "fixed_spent_over_budget"
+  | "variable_pace_over_budget"
+  | "mixed_pace_over_budget";
+
+export type ForecastAlert = {
+  id: string;
+  kind: ForecastAlertKind;
+  severity: "warning" | "danger";
+  category: string;
+  amount: number;
+  budget: number;
+  forecast: number;
+  spent: number;
+  reservations: number;
+  paidReservations: number;
+  pendingReservations: number;
+  variableSpent: number;
+  projectedVariable: number;
+  daysElapsed: number;
+  daysLeft: number;
 };
 
 export type CategoryForecast = {
@@ -19,243 +49,176 @@ export type CategoryForecast = {
   forecast: number;
   overForecast: number;
   alert: boolean;
-  dailyAllowance?: number; // ✅ NUEVO
+  paidReservations: number;
+  pendingReservations: number;
+  variableSpent: number;
+  projectedVariable: number;
+  dailyAllowance?: number;
 };
 
 export type BudgetForecastResult = {
   categories: CategoryForecast[];
   totalForecast: number;
   totalBudget: number;
-  alerts: string[];
+  alerts: ForecastAlert[];
 };
+
+const sumReservations = (
+  reservations: ReservationLike[],
+  confirmed: boolean
+) =>
+  reservations
+    .filter((reservation) => Boolean(reservation.confirmed) === confirmed)
+    .reduce((sum, reservation) => sum + (Number(reservation.amount) || 0), 0);
+
+function createAlert(params: {
+  kind: ForecastAlertKind;
+  category: string;
+  amount: number;
+  budget: number;
+  forecast: number;
+  spent: number;
+  reservations: number;
+  paidReservations: number;
+  pendingReservations: number;
+  variableSpent: number;
+  projectedVariable: number;
+  daysElapsed: number;
+  daysLeft: number;
+}): ForecastAlert {
+  return {
+    id: `${params.category}-${params.kind}`,
+    severity: params.kind === "missing_budget" ? "warning" : "danger",
+    ...params,
+  };
+}
 
 export function calculateForecast(params: {
   budgets: BudgetCategory[];
   totalDays: number;
   daysElapsed: number;
 }): BudgetForecastResult {
-  const { budgets, totalDays, daysElapsed } = params;
+  const totalDays = Math.max(1, Number(params.totalDays) || 1);
+  const daysElapsed = Math.min(
+    totalDays,
+    Math.max(0, Number(params.daysElapsed) || 0)
+  );
+  const elapsedForProjection = Math.max(daysElapsed, 1);
+  const daysLeft = Math.max(totalDays - daysElapsed, 1);
 
   const categories: CategoryForecast[] = [];
-  const alerts: string[] = [];
+  const alerts: ForecastAlert[] = [];
 
   let totalForecast = 0;
   let totalBudget = 0;
 
-  const daysLeft = Math.max(totalDays - daysElapsed, 1);
+  for (const item of params.budgets) {
+    const budget = Number(item.budget) || 0;
+    const spent = Number(item.spent) || 0;
+    const reservations = Array.isArray(item.reservations)
+      ? item.reservations
+      : [];
 
-  for (const b of budgets) {
-    const budget = b.budget || 0;
-    const spent = b.spent || 0;
-    const planned = b.planned || 0;
-    const reservations = b.reservations || [];
+    const paidReservations = sumReservations(reservations, true);
+    const pendingReservations = sumReservations(reservations, false);
+    const reservationTotal = paidReservations + pendingReservations;
+    const variableSpent =
+      item.type === "fixed" ? 0 : Math.max(0, spent - paidReservations);
 
-if (budget === 0) {
-  const fixedTotal = reservations.reduce((s, r) => s + r.amount, 0);
+    let fixedPart = 0;
+    let variablePart = 0;
+    let projectedVariable = 0;
+    let forecast = 0;
+    let dailyAllowance: number | undefined;
 
-  if (spent > 0 || fixedTotal > 0) {
-    alerts.push(
-      `${b.category} has expenses or reservations but no budget defined`
-    );
-  }
+    if (item.type === "fixed") {
+      forecast = Math.max(spent, paidReservations) + pendingReservations;
+      fixedPart = forecast;
+    } else {
+      fixedPart = reservationTotal;
+      variablePart = Math.max(0, budget - fixedPart);
+      projectedVariable =
+        variableSpent > 0
+          ? (variableSpent / elapsedForProjection) * totalDays
+          : variablePart;
+      forecast =
+        fixedPart > 0 || variableSpent > 0
+          ? fixedPart + projectedVariable
+          : budget;
 
-  categories.push({
-    category: b.category,
-    budget,
-    spent,
-    planned,
-    fixedPart: fixedTotal,
-    variablePart: 0,
-    forecast: spent + fixedTotal,
-    overForecast: spent + fixedTotal,
-    alert: spent + fixedTotal > 0,
-  });
+      const variableRemaining = variablePart - variableSpent;
+      if (variableRemaining > 0) {
+        dailyAllowance = variableRemaining / daysLeft;
+      }
+    }
 
-  totalForecast += spent + fixedTotal;
-  continue;
-}
- 
-let dailyAllowance: number | undefined = undefined;
-
-    // =============================
-    // FIXED PART (all reservations)
-    // =============================
-    const fixedConfirmed = reservations
-      .filter((r) => r.confirmed)
-      .reduce((s, r) => s + r.amount, 0);
-
-    const fixedUnconfirmed = reservations
-      .filter((r) => !r.confirmed)
-      .reduce((s, r) => s + r.amount, 0);
-
-    const fixedPart = fixedConfirmed + fixedUnconfirmed;
-
-    // VARIABLE PART = rest of budget
-    const variablePart = Math.max(0, budget - fixedPart);
-
-    // =============================
-    // Forecast
-    // =============================
-    
-    // Default forecast = full budget (if no activity yet)
-let forecast = budget;
-
-// If there is any spending or reservations, calculate real forecast
-
+    if (budget > 0 && forecast === 0) {
+      forecast = budget;
+    }
 
     const overForecast = Math.max(0, forecast - budget);
-    const alert = forecast > budget;
+    const alert = overForecast > 0;
+    const planned =
+      pendingReservations > 0 ? pendingReservations : Number(item.planned) || 0;
 
-    
-    totalBudget += budget;
+    const baseAlert = {
+      category: item.category,
+      budget,
+      forecast,
+      spent,
+      reservations: reservationTotal,
+      paidReservations,
+      pendingReservations,
+      variableSpent,
+      projectedVariable,
+      daysElapsed,
+      daysLeft,
+    };
 
-    // =============================
-    // ALERT: FIXED reservations exceed budget
-    // =============================
-    if (fixedPart > budget) {
+    if (budget === 0 && forecast > 0) {
       alerts.push(
-        `Reservations exceed the ${b.category} budget by ${(fixedPart - budget).toFixed(2)} €`
+        createAlert({
+          ...baseAlert,
+          kind: "missing_budget",
+          amount: forecast,
+        })
+      );
+    } else if (item.type !== "variable" && reservationTotal > budget) {
+      alerts.push(
+        createAlert({
+          ...baseAlert,
+          kind: "reservations_over_budget",
+          amount: Math.max(reservationTotal, forecast) - budget,
+        })
+      );
+    } else if (item.type === "fixed" && forecast > budget) {
+      alerts.push(
+        createAlert({
+          ...baseAlert,
+          kind: "fixed_spent_over_budget",
+          amount: forecast - budget,
+        })
+      );
+    } else if (item.type === "variable" && forecast > budget) {
+      alerts.push(
+        createAlert({
+          ...baseAlert,
+          kind: "variable_pace_over_budget",
+          amount: forecast - budget,
+        })
+      );
+    } else if (item.type === "mixed" && forecast > budget) {
+      alerts.push(
+        createAlert({
+          ...baseAlert,
+          kind: "mixed_pace_over_budget",
+          amount: forecast - budget,
+        })
       );
     }
 
-    // =============================
-    // FIXED CATEGORY LOGIC
-    // =============================
-    if (b.type === "fixed") {
-
-        if (spent > 0 || fixedUnconfirmed > 0 || fixedConfirmed > 0) {
-  forecast = spent + fixedUnconfirmed;
-}
-
-      if (alert) {
-        alerts.push(
-          `You must reduce ${b.category} costs by ${overForecast.toFixed(2)} € to meet the budget`
-        );
-      }
-
-   
-    }
-
-    // =============================
-    // VARIABLE CATEGORY LOGIC
-    // =============================
-    if (b.type === "variable") {
-      const remainingBudget = budget - spent;
-      const expectedDaily = budget / totalDays;
-      const currentDaily = spent / Math.max(daysElapsed, 1);
-
-      
-
-if (remainingBudget > 0) {
-  dailyAllowance = remainingBudget / daysLeft;
-}
-
-
-  if (spent > 0) {
-    const projected = (spent / Math.max(daysElapsed, 1)) * totalDays;
-    forecast = projected;
-  }
-
-
-const reduce = (remainingBudget) / daysLeft;
-
-      if (currentDaily > expectedDaily  && reduce > 0 ) {
-        
-        alerts.push(
-          `You must reduce ${b.category} spending by ${reduce.toFixed(2)} € per day`
-        );
-      }
-  if (reduce <= 0) {
-  alerts.push(
-    `${b.category}: variable spending exceeded budget by ${Math.abs(spent).toFixed(2)} €. Consider increasing the budget or reallocating from other categories`
-  );
-}
-      
-    }
-
-    // =============================
-    // MIXED CATEGORY LOGIC (REAL)
-    // =============================
-
-if (b.type === "mixed") {
-  const fixedConfirmed = (b.reservations || [])
-    .filter((r) => r.confirmed)
-    .reduce((sum, r) => sum + (r.amount || 0), 0);
-
-  const fixedUnconfirmed = (b.reservations || [])
-    .filter((r) => !r.confirmed)
-    .reduce((sum, r) => sum + (r.amount || 0), 0);
-
-  const fixedTotal = fixedConfirmed + fixedUnconfirmed;
-
-  // ✅ Gasto que pertenece a la parte variable
-  let variableSpent = spent;
-  // Si hay confirmed fixed, restamos solo lo que ya se gastó en fixed
-  if (fixedConfirmed > 0) variableSpent = Math.max(0, spent - fixedConfirmed);
-
-  const variableBudget = Math.max(0, budget - fixedTotal);
-  const variableRemaining = variableBudget - variableSpent;
-  const daysLeft = Math.max(totalDays - daysElapsed, 1);
-
-if (spent > 0) {
-    const projectedVariable = (spent / Math.max(daysElapsed, 1)) * totalDays;
-    forecast = fixedTotal + projectedVariable;
-  } else {
-    // no variable spending yet
-    forecast = fixedTotal;
-  }
-
-if (variableRemaining > 0) {
-  dailyAllowance = variableRemaining / daysLeft;
-}
-
-  if (fixedTotal > budget) {
-    alerts.push(
-      `${b.category}: fixed bookings exceed budget by ${(fixedTotal - budget).toFixed(2)} €`
-    );
-  }
-
-
-
-
- const expectedDaily = variableBudget / totalDays;
-      const currentDaily = variableSpent / Math.max(daysElapsed, 1);
-
-
-  if (variableRemaining <= 0) {
-  // ❌ Te pasaste del presupuesto
-  alerts.push(
-    `${b.category}: variable spending exceeded budget by ${Math.abs(variableRemaining).toFixed(2)} €. Consider increasing the budget or reallocating from other categories`
-  );
-} 
-else if (variableRemaining > 0 && currentDaily > expectedDaily) {
-  // ⚠️ Vas demasiado rápido
-  const dailyAllowance = variableRemaining / daysLeft;
-  alerts.push(
-    `${b.category}: you can spend up to ${dailyAllowance.toFixed(2)} € per day`
-  );
-}
-
-
-  {/*
-    else if (variableRemaining > 0) {
-    // Solo mostrar daily allowance si queda presupuesto
-    const dailyAllowance = variableRemaining / daysLeft;
-    alerts.push(
-    `${b.category}: variable spending exceeded budget by ${Math.abs(variableRemaining).toFixed(2)} €`
-      `${b.category}: you can spend up to ${dailyAllowance.toFixed(2)} € per day`
-    );
-  }
-    */}
-}
-
-
-
-totalForecast += forecast;
-  
-
     categories.push({
-      category: b.category,
+      category: item.category,
       budget,
       spent,
       planned,
@@ -264,8 +227,15 @@ totalForecast += forecast;
       forecast,
       overForecast,
       alert,
-      dailyAllowance, // ✅
+      paidReservations,
+      pendingReservations,
+      variableSpent,
+      projectedVariable,
+      dailyAllowance,
     });
+
+    totalBudget += budget;
+    totalForecast += forecast;
   }
 
   return {

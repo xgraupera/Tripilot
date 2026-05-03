@@ -9,6 +9,313 @@
      "buttontitle": "Preparado para viajar sin estrés por el dinero?",
     "cta": "Crea tu viaje"
   },
+  "landing": {
+    "hero": {
+      "eyebrow": "Presupuesto de viaje inteligente",
+      "title": "Viaja sin perder el control del dinero.",
+      "description": "Tripilot convierte el presupuesto, reservas y gastos diarios en una prevision clara antes de que el viaje se desvie.",
+      "simulateCta": "Simular presupuesto",
+      "createCta": "Crear viaje"
+    },
+    "cards": {
+      "realisticBudget": {
+        "title": "Presupuesto con IA",
+        "text": "Tripilot AI separa vuelos, alojamiento, gasto diario y margen para ver si el viaje cabe antes de reservar."
+      },
+      "visibleRisk": {
+        "title": "Riesgo visible",
+        "text": "La estimacion cambia por origen, destino, dias y viajeros, y te muestra si vas controlado, ajustado o en riesgo."
+      },
+      "ai": {
+        "title": "IA preparada por API",
+        "text": "La IA puede explicar desviaciones, sugerir ajustes y convertir notas de viaje en categorias para que el presupuesto sea accionable."
+      }
+    },
+    "ux": {
+      "eyebrow": "UX propuesta",
+      "title": "Simula primero, crea el viaje despues.",
+      "points": [
+        "Entrada rapida: origen, destino, dias, viajeros y presupuesto.",
+        "Resultado IA instantaneo: total previsto, vuelos, margen y riesgo.",
+        "Formulario expandido: alojamiento por habitacion, transporte en viajes largos, comida, extras y margen.",
+        "Grafico de distribucion para ver donde se concentra el coste.",
+        "CTA natural: guardar la simulacion creando el primer viaje."
+      ]
+    },
+    "simulator": {
+      "eyebrow": "Simulador",
+      "title": "Tripilot Estimate",
+      "openDetails": "Simular y abrir detalle",
+      "hideDetails": "Ocultar detalle",
+      "saveTrip": "Guardar este viaje",
+      "savingTrip": "Guardando viaje...",
+      "saved": "Viaje guardado. Abriendo dashboard...",
+      "loginToSave": "Inicia sesion o registrate para guardar este viaje.",
+      "saveError": "No se pudo guardar la simulacion. Intentalo de nuevo.",
+      "formulaTitle": "Formula",
+      "formulaText": "Total previsto = vuelos + alojamiento por noche x noches x habitaciones + transporte entre ciudades + actividades + seguro + gasto diario por persona x viajeros x dias + margen.",
+      "roomsNote": "Para este viaje se estiman {{rooms}} habitacion(es) y {{nights}} noche(s). El alojamiento sube cuando el numero de viajeros requiere mas habitaciones.",
+      "routeNote": "Tripilot AI ajusta vuelos y costes base segun origen, destino, duracion y viajeros. Puedes editar cualquier cifra para afinar la simulacion.",
+      "adjustmentPrefix": "Ajuste sugerido: baja",
+      "adjustmentSuffix": "por persona y dia para entrar en presupuesto.",
+      "distributionTitle": "Distribucion del precio",
+      "distribution": {
+        "flights": "Vuelos",
+        "accommodation": "Alojamiento",
+        "daily": "Gasto diario",
+        "transport": "Transporte",
+        "activities": "Actividades",
+        "insurance": "Seguro",
+        "buffer": "Margen"
+      },
+      "risk": {
+        "controlled": "Controlado",
+        "tight": "Ajustado",
+        "risk": "Riesgo"
+      },
+      "metrics": {
+        "projected": "Previsto",
+        "margin": "Margen",
+        "over": "Exceso",
+        "flight": "Vuelos"
+      },
+      "fields": {
+        "origin": "Origen",
+        "destination": "Destino",
+        "travelers": "Viajeros",
+        "days": "Dias",
+        "budget": "Presupuesto total",
+        "flights": "Vuelos estimados",
+        "accommodationPerNight": "Alojamiento por noche / habitacion",
+        "transport": "Transporte entre ciudades (viajes largos)",
+        "activities": "Actividades y tours",
+        "insurance": "Seguro y documentacion",
+        "mealsPerDay": "Comida diaria por persona",
+        "localTransportPerDay": "Transporte local diario por persona",
+        "extrasPerDay": "Extras diarios por persona",
+        "bufferPercent": "Margen de seguridad"
+      },
+      "cities": {
+        "madrid": "Madrid",
+        "barcelona": "Barcelona",
+        "london": "Londres",
+        "paris": "Paris",
+        "newYork": "Nueva York",
+        "tokyo": "Tokio",
+        "bangkok": "Bangkok",
+        "mexicoCity": "Ciudad de Mexico"
+      }
+    }
+  },
+  "auth": {
+    "eyebrow": "Acceso a Tripilot",
+    "title": "Entra y manten tus viajes bajo control.",
+    "subtitle": "Crea viajes, revisa presupuestos y recupera tu cuenta sin friccion.",
+    "loginTitle": "Inicia sesion para continuar",
+    "registerTitle": "Crea tu cuenta",
+    "recoverTitle": "Recupera tu contrasena",
+    "email": "Email",
+    "emailPlaceholder": "tu@email.com",
+    "password": "Contrasena",
+    "passwordPlaceholder": "Tu contrasena",
+    "confirmPassword": "Confirmar contrasena",
+    "confirmPasswordPlaceholder": "Repite tu contrasena",
+    "processing": "Procesando...",
+    "loginButton": "Entrar",
+    "registerButton": "Crear cuenta",
+    "recoverButton": "Enviar enlace de recuperacion",
+    "noAccount": "No tienes cuenta?",
+    "signUpLink": "Registrate",
+    "forgotPassword": "Has olvidado la contrasena?",
+    "recoverLink": "Recuperarla",
+    "hasAccount": "Ya tienes cuenta?",
+    "loginLink": "Inicia sesion",
+    "rememberedPassword": "La recuerdas?",
+    "backToLogin": "Volver al login",
+    "messages": {
+      "emailRequired": "Introduce tu email.",
+      "passwordMin": "La contrasena debe tener al menos 6 caracteres.",
+      "passwordMismatch": "Las contrasenas no coinciden.",
+      "registerFailed": "No se pudo crear la cuenta.",
+      "invalidCredentials": "Email o contrasena incorrectos.",
+      "loginSuccess": "Login correcto. Redirigiendo...",
+      "recoverFailed": "No se pudo enviar el email de recuperacion.",
+      "recoverSent": "Hemos enviado un enlace de recuperacion a {{email}}.",
+      "genericError": "Algo ha fallado. Intentalo de nuevo."
+    }
+  },
+  "resetPassword": {
+    "title": "Restablecer contrasena",
+    "subtitle": "Elige una contrasena segura para proteger tu cuenta de Tripilot.",
+    "newPassword": "Nueva contrasena",
+    "placeholder": "Introduce la nueva contrasena",
+    "button": "Actualizar contrasena",
+    "processing": "Procesando...",
+    "success": "Contrasena actualizada. Te llevamos al login...",
+    "error": "No se pudo actualizar la contrasena.",
+    "serverError": "Error del servidor. Intentalo mas tarde.",
+    "passwordMin": "La contrasena debe tener al menos 6 caracteres.",
+    "invalidTitle": "Enlace no valido",
+    "invalidText": "El enlace de recuperacion no es valido o ha caducado. Solicita uno nuevo desde el login.",
+    "loading": "Cargando...",
+    "formTitle": "Nueva contrasena",
+    "securityNote": "Usa una contrasena unica y facil de recordar. Tripilot nunca te pedira compartirla fuera de esta pantalla."
+  },
+  "profilePage": {
+    "title": "Perfil",
+    "intro": "Gestiona tu cuenta, seguridad y suscripcion desde un unico lugar.",
+    "profile": "Perfil",
+    "loading": "Cargando perfil...",
+    "needLogin": "Necesitas iniciar sesion para ver tu perfil.",
+    "goLogin": "Ir al login",
+    "backDashboard": "Volver al dashboard",
+    "email": "Email",
+    "name": "Nombre",
+    "namePlaceholder": "Tu nombre",
+    "newPassword": "Nueva contrasena",
+    "passwordPlaceholder": "Nueva contrasena",
+    "confirmPassword": "Confirmar contrasena",
+    "confirmPasswordPlaceholder": "Repite la contrasena",
+    "personalDetails": "Datos personales",
+    "personalDetailsHint": "Actualiza tu nombre y contrasena cuando lo necesites.",
+    "saveChanges": "Guardar cambios",
+    "saving": "Guardando...",
+    "logout": "Cerrar sesion",
+    "accountStatus": "Estado",
+    "subscription": "Suscripcion",
+    "subscriptionHint": "Revisa el plan activo y la facturacion.",
+    "currentPlan": "Plan actual",
+    "standardPlan": "Plan estandar",
+    "premiumActive": "Premium activo",
+    "upgrade": "Pasar a Premium",
+    "manageSubscription": "Gestionar suscripcion",
+    "passwordMismatch": "Las contrasenas no coinciden.",
+    "profileUpdated": "Perfil actualizado",
+    "profileError": "No se pudo actualizar el perfil",
+    "serverError": "Error del servidor",
+    "subscriptionFailed": "No se pudo iniciar la suscripcion",
+    "noCheckoutUrl": "No se recibio URL de pago",
+    "portalFailed": "No se pudo abrir la gestion de facturacion",
+    "noPortalUrl": "No se recibio URL de facturacion"
+  },
+  "dashboardPage": {
+    "intro": "Cada viaje vive aqui: lo que esta pasando ahora, lo que viene y lo que ya completaste.",
+    "createTrip": "Crear viaje",
+    "currentTrips": "Viajes actuales",
+    "upcomingTrips": "Proximos viajes",
+    "pastTrips": "Viajes pasados",
+    "allTripsMap": "Mapa de destinos",
+    "noCurrentTrips": "No tienes viajes activos ahora mismo.",
+    "noUpcomingTrips": "No tienes viajes futuros.",
+    "noPastTrips": "Aun no tienes viajes pasados.",
+    "loadingTrips": "Cargando viajes...",
+    "empty": "Aun no has creado ningun viaje.",
+    "daysLeft": "dias restantes",
+    "startsIn": "empieza en",
+    "daysAgo": "termino hace",
+    "days": "dias",
+    "travelers": "viajeros",
+    "duration": "duracion",
+    "todayLabel": "Hoy",
+    "weatherUnavailable": "Clima no disponible",
+    "deleteTrip": "Eliminar viaje",
+    "deleteConfirm": "Seguro que quieres eliminar este viaje?",
+    "createTitle": "Crear nuevo viaje",
+    "destination": "Destino",
+    "destinationPlaceholder": "Roma, Italia",
+    "travelersLabel": "Numero de viajeros",
+    "startDate": "Fecha de inicio",
+    "endDate": "Fecha de fin",
+    "latitude": "Latitud (opcional)",
+    "longitude": "Longitud (opcional)",
+    "creating": "Creando...",
+    "requiredDates": "Las fechas de inicio y fin son obligatorias.",
+    "invalidDates": "La fecha de fin no puede ser anterior a la fecha de inicio.",
+    "createError": "Error al crear el viaje",
+    "networkError": "Error de red al crear el viaje",
+    "viewTrip": "Abrir viaje",
+    "importantNow": "Ahora importa",
+    "currentTrip": "Viaje actual",
+    "reviewBudget": "Revisar presupuesto",
+    "addExpense": "Anadir gasto",
+    "weatherNow": "Tiempo ahora",
+    "nextStepBudget": "Revisa el presupuesto y registra gastos recientes.",
+    "nextStepReservations": "Comprueba reservas y fechas clave.",
+    "mapHint": "Anade coordenadas al crear el viaje para verlo en el mapa.",
+    "cancel": "Cancelar",
+    "tripCreated": "Viaje creado",
+    "tripDeleted": "Viaje eliminado",
+    "deleteError": "No se pudo eliminar el viaje",
+    "emptyTitle": "Tu primer viaje empieza aqui",
+    "profileFallback": "Tu perfil",
+    "openProfile": "Abrir perfil",
+    "filterAll": "Todos",
+    "filterCurrent": "Actuales",
+    "filterUpcoming": "Proximos",
+    "filterPast": "Pasados",
+    "filterRisk": "En riesgo",
+    "allTrips": "Todos los viajes",
+    "riskTrips": "Presupuesto en riesgo",
+    "noRiskTrips": "No tienes viajes con presupuesto en riesgo.",
+    "pendingReservations": "reservas pendientes",
+    "budgetPulse": "Pulso de presupuesto",
+    "overBudget": "En exceso",
+    "left": "restantes",
+    "timelineTitle": "Timeline del viaje actual",
+    "timelineBudget": "Presupuesto",
+    "timelineReservations": "Reservas pendientes",
+    "timelineExpenses": "Ultimos gastos",
+    "timelineLoading": "Calculando datos del viaje...",
+    "spentOf": "de",
+    "noPendingReservations": "Sin reservas pendientes",
+    "noRecentExpenses": "Sin gastos recientes"
+  },
+  "privacyPage": {
+    "title": "Politica de privacidad",
+    "intro": "Tu privacidad nos importa. Tripilot esta disenado con respeto por tus datos personales y transparencia sobre como se usan.",
+    "sections": [
+      {
+        "title": "1. Informacion que recopilamos",
+        "text": "Solo recopilamos la informacion necesaria para ofrecer y mejorar Tripilot, como tu email de acceso y los datos relacionados con tus viajes, presupuestos y listas."
+      },
+      {
+        "title": "2. Como la usamos",
+        "text": "Tus datos se usan solo para mejorar tu experiencia de planificacion. Nunca vendemos tus datos personales."
+      },
+      {
+        "title": "3. Seguridad",
+        "text": "Usamos medidas de seguridad modernas para proteger tu informacion. Aun asi, ningun sistema es invulnerable, asi que usa contrasenas unicas."
+      },
+      {
+        "title": "4. Tus derechos",
+        "text": "Puedes pedir eliminar tu cuenta o tus datos contactandonos desde la pagina de contacto."
+      }
+    ],
+    "updated": "Ultima actualizacion: noviembre de 2025"
+  },
+  "termsPage": {
+    "title": "Terminos y condiciones",
+    "intro": "Bienvenido a Tripilot. Al acceder o usar la plataforma, aceptas estos terminos. Leelos antes de usar la app o la web.",
+    "sections": [
+      {
+        "title": "1. Uso del servicio",
+        "text": "Tripilot ofrece herramientas de planificacion y presupuesto de viajes para uso personal. Aceptas no hacer un uso indebido ni intentar interrumpir el servicio."
+      },
+      {
+        "title": "2. Cuentas y seguridad",
+        "text": "Eres responsable de mantener la confidencialidad de tus credenciales. No podemos hacernos responsables de accesos no autorizados causados por contrasenas debiles o compartidas."
+      },
+      {
+        "title": "3. Responsabilidad",
+        "text": "Tripilot se ofrece tal cual. Aunque buscamos precision, no garantizamos que toda la informacion, calculos o datos de viaje esten libres de errores."
+      },
+      {
+        "title": "4. Cambios",
+        "text": "Podemos actualizar estos terminos. El uso continuado de Tripilot tras los cambios implica aceptar la nueva version."
+      }
+    ],
+    "updated": "Ultima actualizacion: noviembre de 2025"
+  },
   "why": {
     "title": "La mayoría de los viajes no fracasan por planificación. Fracasan por dinero.",
     "cards": {
@@ -38,8 +345,8 @@
         "desc": "Define cuánto planeas gastar en cada categoría antes de viajar."
       },
       "two": {
-        "title": "2. Registra gastos",
-        "desc": "Controla tus gastos en segundos mientras viajas, sin hojas de cálculo."
+        "title": "2. Registra reservas y gastos",
+        "desc": "Incluye tus reservas y gastos en segundos mientras viajas, sin hojas de cálculo."
       },
       "three": {
         "title": "3. Mantente en camino",
@@ -73,6 +380,7 @@
   "checklist": "Checklist",
   "expenses": "Gastos",
   "profile": "Perfil",
+  "more": "Mas",
   "logout": "Cerrar sesión",
   "about": "Acerca de",
   "aboutUs": "Sobre nosotros",
@@ -124,7 +432,7 @@
   },
 
   "contactpage": {
-    "title": "📬 Contacto",
+    "title": "Contacto",
     "intro": "¡Nos encantaría saber de ti! Ya sea una pregunta, sugerencia o propuesta de colaboración, siempre estamos encantados de conectar con otros viajeros y creadores.",
     "name": "Tu nombre",
     "email": "Correo electrónico",
@@ -147,7 +455,7 @@
     "others": "Otros"
   },
   "budgetpage": {
-    "title": "💰 Planificación de Presupuesto",
+    "title": "Planificación de Presupuesto",
     "intro": "Viaja con libertad planificando con inteligencia. Define tu presupuesto por categoría y deja que Tripilot te ayude a mantenerte en el camino.",
     "loading": "Cargando información del viaje...",
     "totalBudget": "Presupuesto total",
@@ -166,7 +474,39 @@
     "savedError": "❌ Error al guardar el presupuesto",
     "serverError": "❌ Error de red o servidor",
     "cannotDelete": "⚠️ Esta categoría no se puede eliminar porque ya tiene gastos.",
-    "confirmDelete": "¿Seguro que quieres eliminar"
+    "confirmDelete": "¿Seguro que quieres eliminar",
+    "all": "Todos",
+    "addCategoryTitle": "Anadir categoria",
+    "categoryName": "Nombre de categoria",
+    "categoryNamePlaceholder": "Ej. Vuelos",
+    "categoryType": "Tipo de categoria",
+    "fixedCost": "Coste fijo",
+    "variableCost": "Coste variable",
+    "mixedCost": "Coste mixto",
+    "fixedOption": "Fijo - coste conocido, no cambia",
+    "variableOption": "Variable - depende del gasto diario",
+    "mixedOption": "Mixto - fijo + variable",
+      "dailyAllowance": "Puedes gastar hasta {{amount}} al dia",
+      "forecastCard": {
+        "title": "Forecast de presupuesto",
+        "totalForecast": "Total previsto",
+        "budget": "Presupuesto",
+        "remaining": "Disponible",
+        "over": "En riesgo",
+        "onTrack": "Vas bien respecto al presupuesto.",
+        "overMessage": "La prevision supera tu presupuesto en {{amount}}.",
+        "emptyTip": "Anade presupuestos, reservas y gastos reales para recibir alertas utiles.",
+        "lockedTitle": "Alertas de presupuesto bloqueadas",
+        "unlockTrip": "Desbloquear alertas de este viaje",
+        "goPremium": "Pasar a Premium",
+        "alertsTitle": "Alertas de presupuesto",
+        "noAlertsTitle": "Sin alertas criticas",
+        "noAlertsDescription": "Las reservas, los costes fijos y el ritmo de gasto diario entran dentro del presupuesto actual."
+      },
+      "deleteCategoryTitle": "Eliminar categoria",
+    "deleteCategory": "Eliminar",
+    "categoryDeleted": "Categoria eliminada",
+    "empty": "No hay categorias que coincidan con este filtro."
   },
 
   "checklistpage": {
@@ -189,10 +529,13 @@
     "notesPlaceholder": "Notas",
     "taskPlaceholder": "Tarea",
     "add": "Añadir",
-    "taskRequired": "Introduce un nombre para la tarea."
+    "taskRequired": "Introduce un nombre para la tarea.",
+    "all": "Todos",
+    "saveChanges": "Guardar cambios",
+    "saving": "Guardando..."
   },
     "expensespage": {
-    "title": "💳 Registro de Gastos",
+    "title": "Registro de Gastos",
     "intro": "Tu viaje, tus números. Registra tus gastos diarios y verifica cómo se alinean con tu presupuesto planeado — disfrutar del viaje también significa entenderlo.",
     "all": "Todos",
     "noDescription": "Sin descripción",
@@ -205,7 +548,46 @@
     "doNotSplit": "No dividir este gasto",
     "saveChanges": "Guardar Cambios",
     "addExpense": "Agregar Gasto",
-    "saving": "Guardando..."
+    "saving": "Guardando...",
+    "description": "Descripción",
+    "amount": "Importe",
+    "expenseDate": "Fecha del gasto",
+    "paidBy": "Pagado por",
+    "split": "Dividir",
+    "saveExpenses": "Guardar gastos",
+    "individual": "No (individual)",
+    "splitYes": "Sí ({{travelers}} viajeros)",
+    "deleteExpenseTitle": "Eliminar gasto",
+    "deleteExpense": "Eliminar",
+    "tooManyPayers": "Hay mas pagadores unicos que viajeros ({{travelers}}).",
+    "empty": "Todavia no hay gastos para este filtro."
+  },
+  "reservationspage": {
+    "title": "Seguimiento de reservas",
+    "intro": "Registra vuelos, alojamientos, transporte y actividades para no perder ninguna fecha o pago importante.",
+    "all": "Todos",
+    "addReservation": "Añadir reserva",
+    "editReservation": "Editar reserva",
+    "saveReservations": "Guardar reservas",
+    "saving": "Guardando...",
+    "saved": "Reservas guardadas",
+    "serverError": "Error del servidor",
+    "deleteConfirm": "¿Seguro que quieres eliminar esta reserva?",
+    "deleteError": "Error al eliminar la reserva",
+    "descriptionRequired": "La descripción es obligatoria",
+    "description": "Descripción",
+    "amount": "Importe",
+    "bookingDate": "Fecha de reserva",
+    "startDate": "Fecha de inicio",
+    "endDate": "Fecha de fin",
+    "from": "Desde",
+    "to": "Hasta",
+    "addExpense": "Añadir gasto",
+    "expenseAdded": "Gasto añadido",
+    "expenseError": "Error al añadir gasto",
+    "deleteTitle": "Eliminar reserva",
+    "deleteReservation": "Eliminar",
+    "empty": "Todavia no hay reservas para este filtro."
   },
    "tripmainpage": {
     "mainOverview": "Vista General",
@@ -230,6 +612,19 @@
     "expensesLog": "Registro de Gastos",
     "tripItinerary": "Itinerario del Viaje",
     "travelChecklist": "Checklist de Viaje",
+    "budgetSetupEyebrow": "Primer setup",
+    "budgetSetupTitle": "Completa el presupuesto inicial",
+    "budgetSetupIntro": "Rellena una estimacion manual para cada categoria. Mas adelante Tripilot AI podra proponer estos importes automaticamente.",
+    "budgetSetupTipsTitle": "Antes de empezar",
+    "budgetSetupTipAllTravelers": "Los presupuestos son para todo el viaje y todos los viajeros, no por persona.",
+    "budgetSetupTipReservations": "Despues anade las reservas y marcalas con el tick cuando esten pagadas para que Tripilot las incluya como gasto real.",
+    "budgetSetupTipExpenses": "Incluye todos los gastos relacionados con el viaje, incluso si se pagaron antes de salir.",
+    "budgetSetupTipCategories": "Solo se crearan ahora las categorias con importe. Podras anadir mas categorias despues si el viaje las necesita.",
+    "budgetSetupMain": "Categorias principales",
+    "budgetSetupExtra": "Categorias opcionales",
+    "budgetSetupTotal": "Total estimado",
+    "budgetSetupSave": "Guardar presupuesto inicial",
+    "budgetSetupSaving": "Guardando presupuesto...",
     "addCity": "+ Agregar Ciudad",
     "mainWeather": "Clima del Destino Principal",
     "noCoordinates": "No se encontraron coordenadas para este viaje.",
