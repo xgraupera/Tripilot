@@ -23,10 +23,34 @@ const { trip, session } = result;
       orderBy: { createdAt: "desc" },
     });
 
+    const linkedExpenses = await prisma.expense.findMany({
+      where: { tripId: trip.id, reservationId: { not: null } },
+      select: {
+        id: true,
+        amount: true,
+        reservationId: true,
+      },
+    });
+
+    const reservationsWithLinks = reservations.map((reservation) => {
+      const matches = linkedExpenses.filter(
+        (expense) => expense.reservationId === reservation.id
+      );
+
+      return {
+        ...reservation,
+        linkedExpenseIds: matches.map((expense) => expense.id),
+        linkedExpenseAmount: matches.reduce(
+          (sum, expense) => sum + (Number(expense.amount) || 0),
+          0
+        ),
+      };
+    });
+
     const budgets = await prisma.budget.findMany({ where: { tripId: trip.id } });
     const categories = budgets.map((b: typeof budgets[number]) => b.category);
 
-    return NextResponse.json({ reservations, categories });
+    return NextResponse.json({ reservations: reservationsWithLinks, categories });
   } catch (error: any) {
     console.error("GET /api/reservations error:", error);
     return NextResponse.json({ error: error.message }, { status: 500 });
@@ -207,6 +231,11 @@ export async function DELETE(req: Request) {
 }))?.tripId));
 
 if (error) return error;
+
+await prisma.expense.updateMany({
+  where: { reservationId: id },
+  data: { reservationId: null },
+});
 
 await prisma.reservation.delete({ where: { id } });
 

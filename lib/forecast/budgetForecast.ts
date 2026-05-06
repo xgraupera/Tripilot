@@ -1,8 +1,10 @@
 // lib/forecast/budgetForecast.ts
 
 type ReservationLike = {
+  id?: number | string | null;
   amount?: number | null;
   confirmed?: boolean | null;
+  linkedExpenseAmount?: number | null;
 };
 
 export type BudgetCategory = {
@@ -31,6 +33,7 @@ export type ForecastAlert = {
   forecast: number;
   spent: number;
   reservations: number;
+  linkedReservationExpenses: number;
   paidReservations: number;
   pendingReservations: number;
   variableSpent: number;
@@ -51,6 +54,7 @@ export type CategoryForecast = {
   alert: boolean;
   paidReservations: number;
   pendingReservations: number;
+  linkedReservationExpenses: number;
   variableSpent: number;
   projectedVariable: number;
   dailyAllowance?: number;
@@ -63,12 +67,29 @@ export type BudgetForecastResult = {
   alerts: ForecastAlert[];
 };
 
-const sumReservations = (
-  reservations: ReservationLike[],
-  confirmed: boolean
-) =>
+const sumLinkedReservationExpenses = (reservations: ReservationLike[]) =>
+  reservations.reduce(
+    (sum, reservation) =>
+      sum + Math.max(0, Number(reservation.linkedExpenseAmount) || 0),
+    0
+  );
+
+const sumPendingReservations = (reservations: ReservationLike[]) =>
   reservations
-    .filter((reservation) => Boolean(reservation.confirmed) === confirmed)
+    .filter(
+      (reservation) =>
+        !reservation.confirmed &&
+        (Number(reservation.linkedExpenseAmount) || 0) <= 0
+    )
+    .reduce((sum, reservation) => sum + (Number(reservation.amount) || 0), 0);
+
+const sumPaidReservationsWithoutExpense = (reservations: ReservationLike[]) =>
+  reservations
+    .filter(
+      (reservation) =>
+        Boolean(reservation.confirmed) &&
+        (Number(reservation.linkedExpenseAmount) || 0) <= 0
+    )
     .reduce((sum, reservation) => sum + (Number(reservation.amount) || 0), 0);
 
 function createAlert(params: {
@@ -79,6 +100,7 @@ function createAlert(params: {
   forecast: number;
   spent: number;
   reservations: number;
+  linkedReservationExpenses: number;
   paidReservations: number;
   pendingReservations: number;
   variableSpent: number;
@@ -119,11 +141,15 @@ export function calculateForecast(params: {
       ? item.reservations
       : [];
 
-    const paidReservations = sumReservations(reservations, true);
-    const pendingReservations = sumReservations(reservations, false);
-    const reservationTotal = paidReservations + pendingReservations;
+    const linkedReservationExpenses = sumLinkedReservationExpenses(reservations);
+    const paidReservations = sumPaidReservationsWithoutExpense(reservations);
+    const pendingReservations = sumPendingReservations(reservations);
+    const reservationTotal =
+      linkedReservationExpenses + paidReservations + pendingReservations;
     const variableSpent =
-      item.type === "fixed" ? 0 : Math.max(0, spent - paidReservations);
+      item.type === "fixed"
+        ? 0
+        : Math.max(0, spent - linkedReservationExpenses);
 
     let fixedPart = 0;
     let variablePart = 0;
@@ -132,7 +158,7 @@ export function calculateForecast(params: {
     let dailyAllowance: number | undefined;
 
     if (item.type === "fixed") {
-      forecast = Math.max(spent, paidReservations) + pendingReservations;
+      forecast = spent + paidReservations + pendingReservations;
       fixedPart = forecast;
     } else {
       fixedPart = reservationTotal;
@@ -167,6 +193,7 @@ export function calculateForecast(params: {
       forecast,
       spent,
       reservations: reservationTotal,
+      linkedReservationExpenses,
       paidReservations,
       pendingReservations,
       variableSpent,
@@ -229,6 +256,7 @@ export function calculateForecast(params: {
       alert,
       paidReservations,
       pendingReservations,
+      linkedReservationExpenses,
       variableSpent,
       projectedVariable,
       dailyAllowance,

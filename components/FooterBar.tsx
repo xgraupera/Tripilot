@@ -68,7 +68,7 @@ export default function FooterBar({ tripId }: FooterBarProps) {
   { href: `/dashboard/trip/${id}/checklist`, label: t.checklist },
 */}
   return (
-    <footer className="bg-black text-white py-10 px-6 mt-12">
+    <footer className="bg-black px-6 py-10 text-white">
       <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-10">
         {/* Branding */}
         <div>

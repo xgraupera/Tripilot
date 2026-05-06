@@ -7,7 +7,6 @@ import { useParams, useRouter } from "next/navigation";
 import { SessionProvider } from "next-auth/react";
 import {
   CalendarDays,
-  ListChecks,
   MapPin,
   ReceiptText,
   Save,
@@ -19,16 +18,19 @@ import NavBar from "@/components/NavBar";
 import BudgetSetupWizard from "@/components/BudgetSetupWizard";
 import en from "@/i18n/en.json";
 import es from "@/i18n/es.json";
+import { TRIP_NAME_MAX_LENGTH } from "@/lib/tripLimits";
 
 type Trip = {
   id: number;
   name: string;
+  origin: string;
   startDate: string;
   endDate: string;
   durationDays: number;
   travelers: number;
   latitude: number | null;
   longitude: number | null;
+  targetBudget: number | null;
   totalBudget: number;
   spentSoFar: number;
   hasCompletedBudgetSetup: boolean;
@@ -65,12 +67,14 @@ function TripMainContent() {
           setDraft({
             id: data.id,
             name: data.name,
+            origin: data.origin || "",
             startDate: data.startDate,
             endDate: data.endDate,
             durationDays: data.durationDays || 0,
             travelers: data.travelers || 1,
             latitude: data.latitude ?? null,
             longitude: data.longitude ?? null,
+            targetBudget: data.targetBudget ?? null,
             totalBudget: data.totalBudget || 0,
             spentSoFar: data.spentSoFar || 0,
             hasCompletedBudgetSetup: Boolean(data.hasCompletedBudgetSetup),
@@ -102,6 +106,7 @@ function TripMainContent() {
       "durationDays",
       "latitude",
       "longitude",
+      "targetBudget",
     ];
 
     const next = {
@@ -143,10 +148,12 @@ function TripMainContent() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: draft.name,
+          origin: draft.origin,
           startDate: draft.startDate,
           endDate: draft.endDate,
           durationDays: draft.durationDays,
           travelers: draft.travelers,
+          targetBudget: draft.targetBudget,
           latitude: draft.latitude,
           longitude: draft.longitude,
           description: "",
@@ -179,7 +186,6 @@ function TripMainContent() {
     { href: "budget", label: t.tripmainpage.budgetPlanning, icon: WalletCards },
     { href: "reservations", label: t.tripmainpage.reservationsTracker, icon: TicketCheck },
     { href: "expenses", label: t.tripmainpage.expensesLog, icon: ReceiptText },
-    { href: "checklist", label: t.tripmainpage.travelChecklist, icon: ListChecks },
   ];
 
   return (
@@ -227,13 +233,24 @@ function TripMainContent() {
             <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm">
               <h2 className="mb-5 text-2xl font-bold">{t.tripmainpage.tripDetails}</h2>
               <div className="grid gap-4 sm:grid-cols-2">
-                <InputField label={t.tripmainpage.tripName} value={draft.name} onChange={(value) => updateDraft("name", value)} />
+                <InputField
+                  label={t.tripmainpage.tripName}
+                  value={draft.name}
+                  onChange={(value) =>
+                    updateDraft("name", value.slice(0, TRIP_NAME_MAX_LENGTH))
+                  }
+                  maxLength={TRIP_NAME_MAX_LENGTH}
+                  hint={`${draft.name.length}/${TRIP_NAME_MAX_LENGTH}`}
+                />
+                <InputField label={t.tripmainpage.origin} value={draft.origin} onChange={(value) => updateDraft("origin", value)} />
                 <InputField label={t.tripmainpage.travelers} type="number" value={String(draft.travelers)} onChange={(value) => updateDraft("travelers", value)} />
+                                                <InputField label={t.tripmainpage.durationDays} type="number" value={String(draft.durationDays)} onChange={() => undefined} readOnly />
                 <InputField label={t.tripmainpage.startDate} type="date" value={dateInputValue(draft.startDate)} onChange={(value) => updateDraft("startDate", value)} />
                 <InputField label={t.tripmainpage.endDate} type="date" value={dateInputValue(draft.endDate)} onChange={(value) => updateDraft("endDate", value)} />
+
                 <InputField label={t.tripmainpage.latitude} type="number" value={draft.latitude?.toString() || ""} onChange={(value) => updateDraft("latitude", value)} />
                 <InputField label={t.tripmainpage.longitude} type="number" value={draft.longitude?.toString() || ""} onChange={(value) => updateDraft("longitude", value)} />
-                <InputField label={t.tripmainpage.durationDays} type="number" value={String(draft.durationDays)} onChange={() => undefined} readOnly />
+
               </div>
 
               {message && (
@@ -275,6 +292,11 @@ function TripMainContent() {
             <BudgetSetupWizard
               tripId={draft.id}
               locale={locale}
+              targetBudget={draft.targetBudget}
+              origin={draft.origin}
+              tripName={draft.name}
+              durationDays={draft.durationDays}
+              travelers={draft.travelers}
               onComplete={(totalBudget) =>
                 setDraft((current) =>
                   current
@@ -310,20 +332,28 @@ function InputField({
   onChange,
   type = "text",
   readOnly = false,
+  maxLength,
+  hint,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   type?: string;
   readOnly?: boolean;
+  maxLength?: number;
+  hint?: string;
 }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-sm font-medium text-zinc-700">{label}</span>
+      <span className="mb-1 flex items-center justify-between gap-2 text-sm font-medium text-zinc-700">
+        <span>{label}</span>
+        {hint && <span className="text-xs text-zinc-500">{hint}</span>}
+      </span>
       <input
         type={type}
         value={value}
         readOnly={readOnly}
+        maxLength={maxLength}
         onChange={(event) => onChange(event.target.value)}
         className="h-11 w-full rounded-xl border border-zinc-300 bg-zinc-50 px-3 outline-none transition focus:border-black focus:bg-white read-only:bg-zinc-100"
       />

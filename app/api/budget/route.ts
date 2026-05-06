@@ -44,24 +44,34 @@ export async function GET(req: Request) {
     // Budgets
     let budgets = await prisma.budget.findMany({ where: { tripId: trip.id } });
 
-    if (budgets.length === 0 && !trip.hasCompletedBudgetSetup) {
-      await prisma.budget.createMany({
-        data: defaultCategories.map((cat) => ({
-          tripId: trip.id,
-          category: cat,
-          budget: 0,
-          spent: 0,
-          overbudget: 0,
-          percentage: 0,
-          type: CATEGORY_TYPE_MAP[cat] ?? "mixed",
-        })),
-      });
-      budgets = await prisma.budget.findMany({ where: { tripId: trip.id } });
-    }
+    let allReservations = await prisma.reservation.findMany({
+      where: { tripId: trip.id },
+    });
 
-     const allReservations = await prisma.reservation.findMany({
-  where: { tripId: trip.id },
-});
+    const allExpenses = await prisma.expense.findMany({
+      where: { tripId: trip.id },
+      select: {
+        id: true,
+        category: true,
+        amount: true,
+        reservationId: true,
+      },
+    });
+
+    allReservations = allReservations.map((reservation) => {
+      const linkedExpenses = allExpenses.filter(
+        (expense) => expense.reservationId === reservation.id
+      );
+
+      return {
+        ...reservation,
+        linkedExpenseIds: linkedExpenses.map((expense) => expense.id),
+        linkedExpenseAmount: linkedExpenses.reduce(
+          (sum, expense) => sum + (Number(expense.amount) || 0),
+          0
+        ),
+      };
+    });
 
     // Expenses
     const expenses = await prisma.expense.groupBy({

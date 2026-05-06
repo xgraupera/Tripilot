@@ -5,10 +5,8 @@ import { usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 import { useState } from "react";
 import {
-  CheckSquare,
   Home,
   LayoutDashboard,
-  ListChecks,
   LogOut,
   MoreHorizontal,
   Plus,
@@ -71,20 +69,7 @@ export default function NavBar({ tripId }: NavBarProps) {
       ]
     : [];
 
-  const secondaryTripLinks: NavItem[] = tripId
-    ? [
-        {
-          href: withLocale(`/dashboard/trip/${tripId}/checklist`),
-          label: t.checklist,
-          icon: CheckSquare,
-        },
-        {
-          href: withLocale(`/dashboard/trip/${tripId}/itinerary`),
-          label: t.itinerary,
-          icon: ListChecks,
-        },
-      ]
-    : [];
+  const secondaryTripLinks: NavItem[] = [];
 
   const userLabel =
     session?.user?.name || session?.user?.email?.split("@")[0] || t.profile;
@@ -111,11 +96,11 @@ export default function NavBar({ tripId }: NavBarProps) {
               alt="Tripilot"
               className="h-8 w-8 shrink-0"
             />
-            <div className="hidden min-w-0 sm:block">
+            <div className="block min-w-0">
               <p className="truncate text-sm font-extrabold leading-4">
                 Tripilot
               </p>
-              <p className="truncate text-xs text-zinc-500">
+              <p className="hidden truncate text-xs text-zinc-500 sm:block">
                 {tripId ? t.tripmainpage.mainOverview : t.dashboard}
               </p>
             </div>

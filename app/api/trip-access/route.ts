@@ -16,10 +16,16 @@ export async function GET(req: Request) {
 
   const trip = await prisma.trip.findUnique({
     where: { id: tripId },
+    select: {
+      userId: true,
+      hasPaidForecast: true,
+    },
   });
+
+  const ownsTrip = Boolean(trip && user && trip.userId === user.id);
 
   return Response.json({
     premium: Boolean(user?.isPremium),
-  tripPaid: Boolean(trip?.hasPaidForecast),
+    tripPaid: ownsTrip && Boolean(trip?.hasPaidForecast),
   });
 }

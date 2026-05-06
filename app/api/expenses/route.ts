@@ -70,6 +70,10 @@ export async function POST(req: Request) {
             paidBy: e.paidBy || "",
             doNotSplit,
             amountPerTraveler,
+            reservationId:
+              Number.isFinite(Number(e.reservationId)) && Number(e.reservationId) > 0
+                ? Number(e.reservationId)
+                : null,
           },
         });
       })
@@ -105,6 +109,11 @@ export async function PUT(req: Request) {
         paidBy: expense.paidBy,
         doNotSplit: expense.doNotSplit,
         amountPerTraveler: expense.amountPerTraveler,
+        reservationId:
+          Number.isFinite(Number(expense.reservationId)) &&
+          Number(expense.reservationId) > 0
+            ? Number(expense.reservationId)
+            : null,
       },
     });
 

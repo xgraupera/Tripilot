@@ -17,6 +17,7 @@ import { useParams } from "next/navigation";
 import { SessionProvider, useSession } from "next-auth/react";
 import {
   CalendarDays,
+  Bot,
   CloudSun,
   Home,
   MapPin,
@@ -32,20 +33,23 @@ import en from "@/i18n/en.json";
 import es from "@/i18n/es.json";
 import NavBar from "@/components/NavBar";
 import { getTripInitial } from "@/lib/tripCategories";
+import { TRIP_NAME_MAX_LENGTH, trimTripName } from "@/lib/tripLimits";
 
 type Trip = {
   id: number;
   name: string;
+  origin?: string | null;
   startDate: string;
   endDate: string;
   durationDays: number;
   travelers: number;
+  targetBudget?: number | null;
   latitude?: number | null;
   longitude?: number | null;
 };
 
 type WeatherData = {
-  main?: { temp?: number; temp_min?: number };
+  main?: { temp?: number; temp_min?: number; temp_max?: number };
   weather?: Array<{ icon: string; description: string }>;
 };
 
@@ -77,15 +81,19 @@ export default function DashboardPage() {
   const [trips, setTrips] = useState<Trip[]>([]);
   const [form, setForm] = useState({
     name: "",
+    origin: "",
     startDate: "",
     endDate: "",
     travelers: "1",
+    targetBudget: "",
     latitude: "",
     longitude: "",
   });
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [originSuggestions, setOriginSuggestions] = useState<any[]>([]);
+  const [showOriginSuggestions, setShowOriginSuggestions] = useState(false);
   const [suggestions, setSuggestions] = useState<any[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
@@ -159,7 +167,10 @@ export default function DashboardPage() {
     }),
     [groupedTrips, summaries, trips]
   );
-  const hasCurrentTrip = groupedTrips.current.length > 0;
+  const currentTrip = groupedTrips.current[0];
+  const showCurrentFocus = Boolean(
+    currentTrip && filteredTrips.some((trip) => trip.id === currentTrip.id)
+  );
 
   useEffect(() => {
     fetchTrips();
@@ -275,10 +286,18 @@ export default function DashboardPage() {
     typingTimer.current = setTimeout(callback, delay);
   }
 
-  async function fetchCitySuggestions(query: string) {
+  async function fetchCitySuggestions(
+    query: string,
+    field: "origin" | "destination" = "destination"
+  ) {
     if (!query || query.length < 2) {
-      setSuggestions([]);
-      setShowSuggestions(false);
+      if (field === "origin") {
+        setOriginSuggestions([]);
+        setShowOriginSuggestions(false);
+      } else {
+        setSuggestions([]);
+        setShowSuggestions(false);
+      }
       return;
     }
 
@@ -286,24 +305,47 @@ export default function DashboardPage() {
       const res = await fetch(`/api/cities?q=${encodeURIComponent(query)}`);
       const json = await res.json();
       if (!res.ok || json.error) {
-        setSuggestions([]);
-        setShowSuggestions(false);
+        if (field === "origin") {
+          setOriginSuggestions([]);
+          setShowOriginSuggestions(false);
+        } else {
+          setSuggestions([]);
+          setShowSuggestions(false);
+        }
         return;
       }
 
-      setSuggestions(json.data || []);
-      setShowSuggestions(true);
+      if (field === "origin") {
+        setOriginSuggestions(json.data || []);
+        setShowOriginSuggestions(true);
+      } else {
+        setSuggestions(json.data || []);
+        setShowSuggestions(true);
+      }
     } catch (err) {
       console.error("Error fetching cities:", err);
-      setSuggestions([]);
-      setShowSuggestions(false);
+      if (field === "origin") {
+        setOriginSuggestions([]);
+        setShowOriginSuggestions(false);
+      } else {
+        setSuggestions([]);
+        setShowSuggestions(false);
+      }
     }
+  }
+
+  function handleOriginCitySelect(city: any) {
+    setForm({
+      ...form,
+      origin: city.name || city.display_name || city.country || "",
+    });
+    setShowOriginSuggestions(false);
   }
 
   function handleCitySelect(city: any) {
     setForm({
       ...form,
-      name: `${city.name}, ${city.country}`,
+      name: trimTripName(city.name || city.display_name || city.country || ""),
       latitude: city.latitude,
       longitude: city.longitude,
     });
@@ -331,9 +373,11 @@ export default function DashboardPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: form.name.trim(),
+          origin: form.origin.trim(),
           startDate: form.startDate,
           endDate: form.endDate,
           travelers: Number(form.travelers || 1),
+          targetBudget: form.targetBudget ? Number(form.targetBudget) : null,
           latitude: form.latitude ? parseFloat(form.latitude) : null,
           longitude: form.longitude ? parseFloat(form.longitude) : null,
         }),
@@ -383,21 +427,25 @@ export default function DashboardPage() {
   function resetForm() {
     setForm({
       name: "",
+      origin: "",
       startDate: "",
       endDate: "",
       travelers: "1",
+      targetBudget: "",
       latitude: "",
       longitude: "",
     });
     setError(null);
     setSuggestions([]);
+    setOriginSuggestions([]);
     setShowSuggestions(false);
+    setShowOriginSuggestions(false);
   }
 
   return (
     <SessionProvider>
       <NavBar/>
-      <main className="min-h-screen bg-[#fafafa] px-6 pt-28 text-black md:px-10">
+      <main className="min-h-screen bg-[#fafafa] px-6 pb-16 pt-28 text-black md:px-10">
         
         <section className="mx-auto grid max-w-7xl gap-5 lg:grid-cols-[260px_1fr]">
           <DashboardSidebar
@@ -453,7 +501,7 @@ export default function DashboardPage() {
                     onChange={setActiveFilter}
                   />
 
-                  {hasCurrentTrip && (
+                  {showCurrentFocus && (
                   <div className="grid gap-5 xl:grid-cols-[1fr_1.05fr]">
                     <DashboardFocus
                       copy={copy}
@@ -519,7 +567,7 @@ export default function DashboardPage() {
                     />
                   )}
 
-                  {!hasCurrentTrip && (
+                  {!showCurrentFocus && (
                     <DashboardMapSection copy={copy} trips={filteredTrips} />
                   )}
                 </>
@@ -549,6 +597,42 @@ export default function DashboardPage() {
             >
               <label className="relative flex flex-col sm:col-span-2">
                 <span className="mb-1 text-sm font-medium">
+                  {copy.originLabel}
+                </span>
+                <input
+                  type="text"
+                  placeholder={copy.originPlaceholder}
+                  value={form.origin}
+                  onChange={(e) => {
+                    setForm({ ...form, origin: e.target.value });
+                    debounce(() =>
+                      fetchCitySuggestions(e.target.value, "origin")
+                    );
+                  }}
+                  onFocus={() => form.origin && setShowOriginSuggestions(true)}
+                  onBlur={() =>
+                    setTimeout(() => setShowOriginSuggestions(false), 150)
+                  }
+                  required
+                  className="h-11 rounded-xl border border-zinc-300 bg-zinc-50 px-3 outline-none transition focus:border-black focus:bg-white"
+                />
+                {showOriginSuggestions && originSuggestions.length > 0 && (
+                  <ul className="absolute top-full z-20 mt-1 max-h-44 w-full overflow-y-auto rounded-md border border-zinc-200 bg-white shadow-md">
+                    {originSuggestions.map((suggestion, index) => (
+                      <li
+                        key={`origin-${suggestion.name}-${index}`}
+                        onClick={() => handleOriginCitySelect(suggestion)}
+                        className="cursor-pointer px-3 py-2 text-sm hover:bg-zinc-100"
+                      >
+                        {suggestion.name}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </label>
+
+              <label className="relative flex flex-col sm:col-span-2">
+                <span className="mb-1 text-sm font-medium">
                   {copy.destination}
                 </span>
                 <input
@@ -556,9 +640,12 @@ export default function DashboardPage() {
                   placeholder={copy.destinationPlaceholder}
                   value={form.name}
                   onChange={(e) => {
-                    setForm({ ...form, name: e.target.value });
-                    debounce(() => fetchCitySuggestions(e.target.value));
+                    setForm({ ...form, name: e.target.value.slice(0, TRIP_NAME_MAX_LENGTH) });
+                    debounce(() =>
+                      fetchCitySuggestions(e.target.value, "destination")
+                    );
                   }}
+                  maxLength={TRIP_NAME_MAX_LENGTH}
                   onFocus={() => form.name && setShowSuggestions(true)}
                   onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
                   required
@@ -572,11 +659,14 @@ export default function DashboardPage() {
                         onClick={() => handleCitySelect(suggestion)}
                         className="cursor-pointer px-3 py-2 text-sm hover:bg-zinc-100"
                       >
-                        {suggestion.name}, {suggestion.country}
+                        {suggestion.name}
                       </li>
                     ))}
                   </ul>
                 )}
+                <span className="mt-1 text-xs font-medium text-zinc-500">
+                  {form.name.length}/{TRIP_NAME_MAX_LENGTH}
+                </span>
               </label>
 
               <InputField
@@ -585,6 +675,14 @@ export default function DashboardPage() {
                 value={form.travelers}
                 onChange={(value) => setForm({ ...form, travelers: value })}
                 min="1"
+              />
+              <InputField
+                label={copy.targetBudgetLabel}
+                type="number"
+                value={form.targetBudget}
+                onChange={(value) => setForm({ ...form, targetBudget: value })}
+                min="0"
+                step="0.01"
               />
               <InputField
                 label={copy.startDate}
@@ -660,7 +758,7 @@ function DashboardSidebar({
   const initial = userLabel.charAt(0).toUpperCase();
 
   return (
-    <aside className="rounded-[24px] border border-zinc-200 bg-white p-3 shadow-sm sm:p-4 lg:sticky lg:top-8 lg:h-[calc(100vh-4rem)]">
+    <aside className="hidden rounded-[24px] border border-zinc-200 bg-white p-3 shadow-sm sm:p-4 lg:sticky lg:top-8 lg:block lg:h-[calc(100vh-4rem)]">
       <Link
         href={`/${locale}/profile`}
         className="flex items-center gap-3 rounded-2xl bg-zinc-50 p-3 transition hover:bg-zinc-100"
@@ -866,8 +964,9 @@ function DashboardFocus({
               {copy.currentTrip}
             </span>
           </div>
-          <h2
-            className="text-2xl font-extrabold tracking-tight text-black"
+          <Link
+            href={`/${locale}/dashboard/trip/${trip.id}/main`}
+            className="block text-2xl font-extrabold tracking-tight text-black underline-offset-4 hover:underline"
             style={{
               display: "-webkit-box",
               WebkitLineClamp: 2,
@@ -877,7 +976,7 @@ function DashboardFocus({
             }}
           >
             {trip.name}
-          </h2>
+          </Link>
           <div className="mt-5 grid gap-3 text-sm text-zinc-700 sm:grid-cols-3">
             <InfoPill
               icon={WalletCards}
@@ -887,7 +986,14 @@ function DashboardFocus({
               icon={TicketCheck}
               text={`${summary?.pendingReservations.length ?? 0} ${copy.pendingReservations}`}
             />
-            <InfoPill icon={CloudSun} text={weather?.main?.temp !== undefined ? formatWeather(weather, copy, locale) : copy.weatherUnavailable} />
+            <InfoPill
+              icon={CloudSun}
+              text={
+                weather?.main?.temp !== undefined
+                  ? formatCurrentWeather(weather, copy, locale)
+                  : copy.weatherUnavailable
+              }
+            />
           </div>
 
           <div className="mt-5 rounded-2xl border border-zinc-200 bg-zinc-50 p-4">
@@ -914,17 +1020,24 @@ function DashboardFocus({
           <div className="mt-6 flex flex-col gap-3 sm:flex-row">
             <Link
               href={`/${locale}/dashboard/trip/${trip.id}/budget`}
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-black px-4 text-sm font-semibold text-white transition hover:bg-zinc-800"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-black px-4 py-2 text-center text-sm font-semibold leading-tight text-white transition hover:bg-zinc-800"
             >
-              <WalletCards className="h-4 w-4" />
+              <WalletCards className="h-4 w-4 shrink-0" />
               {copy.reviewBudget}
             </Link>
             <Link
               href={`/${locale}/dashboard/trip/${trip.id}/expenses?addExpense=1`}
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-zinc-300 bg-white px-4 text-sm font-semibold text-black transition hover:border-black"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-zinc-300 bg-white px-4 py-2 text-center text-sm font-semibold leading-tight text-black transition hover:border-black"
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-4 w-4 shrink-0" />
               {copy.addExpense}
+            </Link>
+            <Link
+              href={`/${locale}/dashboard/trip/${trip.id}/budget?askAi=1`}
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-zinc-300 bg-white px-4 py-2 text-center text-sm font-semibold leading-tight text-black transition hover:border-black"
+            >
+              <Bot className="h-4 w-4 shrink-0" />
+              {copy.askAiBudget}
             </Link>
           </div>
         </div>
@@ -1122,15 +1235,11 @@ function TripCard({
             icon={CloudSun}
             label={
               weather?.main?.temp !== undefined
-                ? formatWeather(weather, copy, locale)
+                ? formatWeatherRange(weather, copy, locale)
                 : copy.weatherUnavailable
             }
           />
         </div>
-
-        <span className="mt-5 inline-flex font-semibold text-black underline-offset-4 hover:underline">
-          {copy.viewTrip}
-        </span>
       </Link>
     </article>
   );
@@ -1277,6 +1386,35 @@ function formatCurrency(value: number) {
   }).format(Number(value) || 0);
 }
 
+function formatCurrentWeather(
+  weather: WeatherData,
+  copy: typeof es.dashboardPage,
+  locale: string
+) {
+  const description = weather.weather?.[0]?.description || copy.todayLabel;
+  const translated =
+    locale === "es" ? translateWeatherDescription(description) : description;
+  const current = Math.round(weather.main?.temp || 0);
+  const label = locale === "es" ? "Ahora" : "Now";
+
+  return `${label} ${current}\u00baC - ${capitalizeFirst(translated)}`;
+}
+
+function formatWeatherRange(
+  weather: WeatherData,
+  copy: typeof es.dashboardPage,
+  locale: string
+) {
+  const description = weather.weather?.[0]?.description || copy.todayLabel;
+  const translated =
+    locale === "es" ? translateWeatherDescription(description) : description;
+  const current = Math.round(weather.main?.temp || 0);
+  const max = Math.round(weather.main?.temp_max ?? current);
+  const min = Math.round(weather.main?.temp_min ?? current);
+
+  return `max ${max}\u00ba / min ${min}\u00ba - ${capitalizeFirst(translated)}`;
+}
+
 function formatWeather(
   weather: WeatherData,
   copy: typeof es.dashboardPage,
@@ -1286,9 +1424,11 @@ function formatWeather(
   const translated =
     locale === "es" ? translateWeatherDescription(description) : description;
 
-  return `${Math.round(weather.main?.temp || 0)}C - ${capitalizeFirst(
-    translated
-  )}`;
+  const current = Math.round(weather.main?.temp || 0);
+  const max = Math.round(weather.main?.temp_max ?? current);
+  const min = Math.round(weather.main?.temp_min ?? current);
+
+  return `${current}ºC · ${max}º / ${min}º - ${capitalizeFirst(translated)}`;
 }
 
 function translateWeatherDescription(description: string) {

@@ -74,6 +74,17 @@ export const authOptions: NextAuthOptions = {
       if (user) {
         token.id = Number(user.id);
         token.isPremium = user.isPremium;
+      } else if (token.email) {
+        const freshUser = await prisma.user.findUnique({
+          where: { email: String(token.email) },
+          select: { id: true, isPremium: true, name: true },
+        });
+
+        if (freshUser) {
+          token.id = freshUser.id;
+          token.name = freshUser.name || token.name;
+          token.isPremium = freshUser.isPremium;
+        }
       }
       return token;
     },

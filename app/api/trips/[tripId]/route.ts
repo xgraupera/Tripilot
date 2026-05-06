@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { verifyTripOwnership } from "@/lib/auth";
+import { validateTripName } from "@/lib/tripLimits";
 
 interface CityBody {
   name: string;
@@ -54,10 +55,12 @@ export async function GET(
       select: {
         id: true,
         name: true,
+        origin: true,
         startDate: true,
         endDate: true,
         durationDays: true,
         travelers: true,
+        targetBudget: true,
         createdAt: true,
         latitude: true,
         longitude: true,
@@ -76,10 +79,12 @@ export async function GET(
     return NextResponse.json({
       id: trip.id,
       name: trip.name,
+      origin: trip.origin || "",
       startDate: trip.startDate,
       endDate: trip.endDate,
       durationDays: trip.durationDays,
       travelers: Number(trip.travelers) || 1,
+      targetBudget: trip.targetBudget,
       totalBudget,
       spentSoFar,
       latitude: trip.latitude,
@@ -111,8 +116,14 @@ export async function PUT(
     if (error) return error;
 
     const body = await req.json();
+    const tripName = validateTripName(body.name);
+    if (!tripName.ok) {
+      return NextResponse.json({ error: tripName.error }, { status: 400 });
+    }
+    const origin = typeof body.origin === "string" ? body.origin.trim() : "";
     const durationDays = parseInt(body.durationDays, 10);
     const travelers = parseInt(body.travelers, 10);
+    const targetBudget = Number(body.targetBudget);
     const latitude = parseFloat(body.latitude);
     const longitude = parseFloat(body.longitude);
 
@@ -140,11 +151,16 @@ export async function PUT(
     const updated = await prisma.trip.update({
       where: { id },
       data: {
-        name: body.name,
+        name: tripName.name,
+        origin: origin || null,
         startDate: new Date(body.startDate),
         endDate: new Date(body.endDate),
         durationDays,
         travelers,
+        targetBudget:
+          Number.isFinite(targetBudget) && targetBudget > 0
+            ? targetBudget
+            : null,
         latitude: isNaN(latitude) ? null : latitude,
         longitude: isNaN(longitude) ? null : longitude,
         description,
@@ -159,6 +175,8 @@ export async function PUT(
       updated,
       totalBudget,
       spentSoFar,
+      targetBudget: updated.targetBudget,
+      origin: updated.origin,
       latitude: updated.latitude,
       longitude: updated.longitude,
     });

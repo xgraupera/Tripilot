@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+import { validateTripName } from "@/lib/tripLimits";
 
 // 🔹 Obtener todos los viajes del usuario
 export async function GET() {
@@ -29,6 +30,12 @@ export async function POST(request: Request) {
 
   const data = await request.json();
   const { name, startDate, endDate, travelers, latitude, longitude } = data;
+  const tripName = validateTripName(name);
+  if (!tripName.ok) {
+    return NextResponse.json({ error: tripName.error }, { status: 400 });
+  }
+  const origin = typeof data.origin === "string" ? data.origin.trim() : "";
+  const targetBudget = Number(data.targetBudget);
 
   const start = new Date(startDate);
   const end = new Date(endDate);
@@ -39,13 +46,15 @@ export async function POST(request: Request) {
   // 🔹 Crear el viaje (sin cambiar nada de tu implementación original)
   const newTrip = await prisma.trip.create({
     data: {
-      name,
+      name: tripName.name,
+      origin: origin || null,
       startDate: start,
       endDate: end,
       travelers: parseInt(travelers),
       durationDays,
-       latitude,
-    longitude,
+      targetBudget: Number.isFinite(targetBudget) && targetBudget > 0 ? targetBudget : null,
+      latitude,
+      longitude,
       userId: user!.id,
     },
   });

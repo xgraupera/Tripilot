@@ -40,6 +40,7 @@ interface Props {
   tripId: number;
   locale?: "en" | "es";
   labels?: Partial<ForecastLabels>;
+  eyebrow?: string;
 }
 
 const fallbackLabels: ForecastLabels = {
@@ -61,7 +62,7 @@ const fallbackLabels: ForecastLabels = {
     "Reservations, fixed costs, and daily spending pace fit inside the current budget.",
 };
 
-const SHOW_LOCKED_ALERTS_IN_LOCAL_DEV = process.env.NODE_ENV !== "production";
+const SHOW_LOCKED_ALERTS_IN_LOCAL_DEV = false;
 
 function formatMoney(value: number) {
   return `${value.toFixed(2)} EUR`;
@@ -76,6 +77,7 @@ function formatAlert(alert: ForecastAlert, locale: "en" | "es") {
     forecast: formatMoney(alert.forecast),
     spent: formatMoney(alert.spent),
     reservations: formatMoney(alert.reservations),
+    linked: formatMoney(alert.linkedReservationExpenses),
     variable: formatMoney(alert.projectedVariable),
   };
 
@@ -89,7 +91,7 @@ function formatAlert(alert: ForecastAlert, locale: "en" | "es") {
       case "reservations_over_budget":
         return {
           title: `${category}: reservas por encima del presupuesto`,
-          description: `Las reservas suman ${values.reservations} frente a un presupuesto de ${values.budget}. Con los gastos registrados, el forecast queda en ${values.forecast}, ${values.amount} por encima del limite.`,
+          description: `Las reservas y gastos vinculados suman ${values.reservations} frente a un presupuesto de ${values.budget}. Con los gastos registrados, el forecast queda en ${values.forecast}, ${values.amount} por encima del limite.`,
         };
       case "fixed_spent_over_budget":
         return {
@@ -117,8 +119,8 @@ function formatAlert(alert: ForecastAlert, locale: "en" | "es") {
       };
     case "reservations_over_budget":
       return {
-        title: `${category}: reservations exceed budget`,
-        description: `Reservations add up to ${values.reservations} against a ${values.budget} budget. With tracked expenses included, the forecast is ${values.forecast}, ${values.amount} over the limit.`,
+          title: `${category}: reservations exceed budget`,
+        description: `Reservations and linked expenses add up to ${values.reservations} against a ${values.budget} budget. With tracked expenses included, the forecast is ${values.forecast}, ${values.amount} over the limit.`,
       };
     case "fixed_spent_over_budget":
       return {
@@ -144,6 +146,7 @@ export default function BudgetForecastCard({
   tripId,
   locale = "en",
   labels,
+  eyebrow,
 }: Props) {
   const copy = { ...fallbackLabels, ...labels };
   const [access, setAccess] = useState<{
@@ -204,7 +207,7 @@ export default function BudgetForecastCard({
           <div className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-zinc-500">
-                Tripilot
+                {eyebrow || "Tripilot"}
               </p>
               <h2 className="mt-1 flex items-center gap-2 text-2xl font-extrabold text-black">
                 <TrendingUp className="h-5 w-5" />

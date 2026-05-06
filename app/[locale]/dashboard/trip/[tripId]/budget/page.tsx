@@ -3,8 +3,8 @@
 import { SessionProvider } from "next-auth/react";
 import { useEffect, useState } from "react";
 import NavBar from "@/components/NavBar";
-import { useParams } from "next/navigation";
-import { AlertTriangle, Plus, ReceiptText, WalletCards, X } from "lucide-react";
+import { useParams, useSearchParams } from "next/navigation";
+import { AlertTriangle, Bot, Plus, ReceiptText, Send, WalletCards, X } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -34,6 +34,7 @@ interface BudgetItem {
 
 export default function BudgetPage() {
   const params = useParams();
+  const searchParams = useSearchParams();
   const tripIdParam = params?.tripId;
   const tripId = Array.isArray(tripIdParam) ? tripIdParam[0] : tripIdParam;
   const tripIdNum = Number(tripId);
@@ -46,18 +47,37 @@ export default function BudgetPage() {
   const [saving, setSaving] = useState(false);
   const [filter, setFilter] = useState<string>("All");
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
+  const [realTotalSpent, setRealTotalSpent] = useState(0);
+  const [tripName, setTripName] = useState("");
+  const [tripTiming, setTripTiming] = useState({ totalDays: 1, daysElapsed: 0 });
+  const [aiQuestion, setAiQuestion] = useState("");
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiResponse, setAiResponse] = useState<{
+    source: "ai" | "fallback";
+    riskLevel: "ok" | "watch" | "risk";
+    answer: string;
+    actions: string[];
+  } | null>(null);
 
   const localeParam = params?.locale;
   const locale = Array.isArray(localeParam) ? localeParam[0] : localeParam || "en";
 const t = locale === "es" ? es : en;
+  const shouldFocusAi = searchParams?.get("askAi") === "1";
 
   // 🟢 Cargar budgets + gastos desde API
   useEffect(() => {
     async function loadBudgets() {
       try {
-        const res = await fetch(`/api/budget?tripId=${tripIdNum}`);
+        const [res, tripRes] = await Promise.all([
+          fetch(`/api/budget?tripId=${tripIdNum}`),
+          fetch(`/api/trips/${tripIdNum}`),
+        ]);
         const data = await res.json();
+        const tripData = tripRes.ok ? await tripRes.json() : {};
         if (Array.isArray(data)) setBudget(data);
+        setRealTotalSpent(Number(tripData.spentSoFar) || 0);
+        setTripName(typeof tripData.name === "string" ? tripData.name : "");
+        setTripTiming(getTripTiming(tripData));
       } catch (err) {
         console.error("Error loading budgets:", err);
       } finally {
@@ -67,12 +87,17 @@ const t = locale === "es" ? es : en;
     loadBudgets();
   }, [tripIdNum]);
 
+  useEffect(() => {
+    if (shouldFocusAi) {
+      setAiQuestion(t.budgetpage.aiDefaultQuestion);
+    }
+  }, [shouldFocusAi, t.budgetpage.aiDefaultQuestion]);
+
+  const hasBudgetCategories = budget.length > 0;
   const totalBudget = budget.reduce((sum, c) => sum + (Number(c.budget) || 0), 0);
-  const totalSpent = budget.reduce((sum, c) => sum + (Number(c.spent) || 0), 0);
-  const totalOverbudget = budget.reduce(
-    (sum, c) => sum + Math.max(0, (c.spent || 0) - (c.budget || 0)),
-    0
-  );
+  const totalSpent = realTotalSpent;
+  const totalOverbudget =
+    totalBudget > 0 ? Math.max(0, totalSpent - totalBudget) : 0;
 
 
   const saveBudgetAuto = async (updatedBudget: BudgetItem[]) => {
@@ -103,8 +128,8 @@ const t = locale === "es" ? es : en;
 
 
 const forecast = calculateForecast({
-  totalDays: 10,
-  daysElapsed: 2,
+  totalDays: tripTiming.totalDays,
+  daysElapsed: tripTiming.daysElapsed,
   budgets: budget.map((b) => ({
     category: b.category,
     budget: b.budget,
@@ -196,6 +221,38 @@ const handleDeleteCategory = async (index: number, spent: number, category: stri
     }
   }
 
+  async function askBudgetAi(questionOverride?: string) {
+    const question = (questionOverride || aiQuestion).trim();
+    if (!question || aiLoading) return;
+
+    setAiQuestion(question);
+    setAiLoading(true);
+    try {
+      const res = await fetch("/api/ai/budget-chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tripId: tripIdNum,
+          question,
+          locale: locale === "es" ? "es" : "en",
+        }),
+      });
+
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data) {
+        showToast({ title: t.budgetpage.aiError, variant: "error" });
+        return;
+      }
+
+      setAiResponse(data);
+    } catch (err) {
+      console.error("Budget AI question error:", err);
+      showToast({ title: t.budgetpage.aiError, variant: "error" });
+    } finally {
+      setAiLoading(false);
+    }
+  }
+
   const handleAddCategory = () => {
   if (!newCategory.trim()) return;
 
@@ -241,7 +298,7 @@ const handleDeleteCategory = async (index: number, spent: number, category: stri
         <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
           <div>
             <p className="mb-2 text-sm font-semibold uppercase tracking-[0.22em] text-zinc-500">
-              Tripilot
+              {tripName || t.hero.headline}
             </p>
             <h1 className="text-4xl font-extrabold tracking-tight">
               {t.budgetpage.title}
@@ -286,13 +343,95 @@ const handleDeleteCategory = async (index: number, spent: number, category: stri
           </div>
         </section>
 
+        {!hasBudgetCategories && (
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-amber-900">
+            <p className="font-bold">{t.budgetpage.noCategoriesTitle}</p>
+            <p className="mt-2 text-sm leading-6">
+              {t.budgetpage.noCategoriesDescription}
+            </p>
+          </div>
+        )}
+
 <BudgetForecastCard
   forecast={forecast}
   totalBudget={totalBudget}
   tripId={tripIdNum}
   locale={locale === "es" ? "es" : "en"}
   labels={t.budgetpage.forecastCard}
+  eyebrow={tripName || t.hero.headline}
 />
+
+        <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div>
+              <p className="mb-2 flex items-center gap-2 text-sm font-bold uppercase tracking-[0.18em] text-zinc-500">
+                <Bot className="h-4 w-4 text-black" />
+                {t.budgetpage.aiTitle}
+              </p>
+              <h2 className="text-2xl font-extrabold text-black">
+                {t.budgetpage.aiHeading}
+              </h2>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-600">
+                {t.budgetpage.aiIntro}
+              </p>
+            </div>
+            <span className="rounded-full bg-zinc-100 px-3 py-1 text-xs font-bold uppercase tracking-wide text-zinc-600">
+              {aiResponse?.source === "fallback"
+                ? t.budgetpage.aiLocalMode
+                : t.budgetpage.aiApiMode}
+            </span>
+          </div>
+
+          <div className="mt-5 flex flex-wrap gap-2">
+            {t.budgetpage.aiSuggestions.map((suggestion) => (
+              <button
+                key={suggestion}
+                onClick={() => askBudgetAi(suggestion)}
+                className="rounded-full border border-zinc-300 bg-zinc-50 px-3 py-2 text-sm font-semibold text-zinc-700 transition hover:border-black hover:bg-white"
+              >
+                {suggestion}
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+            <input
+              value={aiQuestion}
+              onChange={(event) => setAiQuestion(event.target.value)}
+              placeholder={t.budgetpage.aiPlaceholder}
+              className="h-11 flex-1 rounded-xl border border-zinc-300 bg-zinc-50 px-3 outline-none transition focus:border-black focus:bg-white"
+            />
+            <button
+              onClick={() => askBudgetAi()}
+              disabled={aiLoading || !aiQuestion.trim()}
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-black px-5 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-60"
+            >
+              <Send className="h-4 w-4" />
+              {aiLoading ? t.budgetpage.aiThinking : t.budgetpage.aiAsk}
+            </button>
+          </div>
+
+          {aiResponse && (
+            <div className="mt-5 rounded-2xl border border-zinc-200 bg-zinc-50 p-4">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <p className="font-bold text-black">{t.budgetpage.aiAnswer}</p>
+                <span className={aiRiskClass(aiResponse.riskLevel)}>
+                  {aiRiskLabel(aiResponse.riskLevel, t)}
+                </span>
+              </div>
+              <p className="text-sm leading-6 text-zinc-700">
+                {aiResponse.answer}
+              </p>
+              {aiResponse.actions.length > 0 && (
+                <ul className="mt-3 space-y-1 text-sm leading-6 text-zinc-700">
+                  {aiResponse.actions.map((action) => (
+                    <li key={action}>{action}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </section>
  
 
 {/* Category Filter */}
@@ -523,4 +662,52 @@ const handleDeleteCategory = async (index: number, spent: number, category: stri
       </SessionProvider>
     </>
   );
+}
+
+function aiRiskLabel(
+  riskLevel: "ok" | "watch" | "risk",
+  t: typeof es
+) {
+  if (riskLevel === "ok") return t.budgetpage.aiRiskOk;
+  if (riskLevel === "watch") return t.budgetpage.aiRiskWatch;
+  return t.budgetpage.aiRiskRisk;
+}
+
+function aiRiskClass(riskLevel: "ok" | "watch" | "risk") {
+  const base =
+    "rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wide";
+  if (riskLevel === "ok") return `${base} bg-emerald-50 text-emerald-700`;
+  if (riskLevel === "watch") return `${base} bg-amber-50 text-amber-700`;
+  return `${base} bg-red-50 text-red-700`;
+}
+
+function getTripTiming(trip: any) {
+  const fallbackDays = Math.max(1, Number(trip?.durationDays) || 1);
+  const start = trip?.startDate ? new Date(trip.startDate) : null;
+  const end = trip?.endDate ? new Date(trip.endDate) : null;
+
+  if (!start || !end || Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    return { totalDays: fallbackDays, daysElapsed: Math.min(1, fallbackDays) };
+  }
+
+  start.setHours(0, 0, 0, 0);
+  end.setHours(0, 0, 0, 0);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const totalDays = Math.max(
+    1,
+    Math.ceil((end.getTime() - start.getTime()) / 86_400_000) + 1
+  );
+
+  if (today <= start) return { totalDays, daysElapsed: 0 };
+  if (today >= end) return { totalDays, daysElapsed: totalDays };
+
+  return {
+    totalDays,
+    daysElapsed: Math.max(
+      1,
+      Math.ceil((today.getTime() - start.getTime()) / 86_400_000) + 1
+    ),
+  };
 }

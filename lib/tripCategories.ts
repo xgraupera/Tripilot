@@ -34,6 +34,5 @@ export function getCategoryLabel(
 }
 
 export function getTripInitial(name: string) {
-  const match = name.trim().match(/[A-Za-zÀ-ÿ0-9]/);
-  return (match?.[0] || "T").toUpperCase();
+  return (name.trim().charAt(0) || "T").toUpperCase();
 }

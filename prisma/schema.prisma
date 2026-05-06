@@ -27,10 +27,12 @@ model User {
 model Trip {
   id           Int           @id @default(autoincrement())
   name         String
+  origin       String?
   startDate    DateTime
   endDate      DateTime
   durationDays Int
   travelers    Int           @default(1)
+  targetBudget Float?
   latitude      Float?    // Nueva propiedad
   longitude     Float?    // Nueva propiedad
   description   String?      // nueva columna
@@ -117,6 +119,7 @@ model Expense {
   paidBy            String
   amountPerTraveler Float
   doNotSplit        Boolean  @default(false)
+  reservationId     Int?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

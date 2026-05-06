@@ -35,6 +35,7 @@ interface Expense {
   paidBy: string;
   doNotSplit: boolean;
   amountPerTraveler: number;
+  reservationId?: number | null;
 }
 
 export default function ExpensesPage() {
@@ -46,6 +47,7 @@ export default function ExpensesPage() {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [numTravelers, setNumTravelers] = useState<number>(1);
+  const [tripName, setTripName] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -65,6 +67,7 @@ const t = locale === "es" ? es : en;
     paidBy: "",
     doNotSplit: false,
     amountPerTraveler: 0,
+    reservationId: null,
   });
   // âœï¸ Estados para editar un gasto existente
 const [editModalOpen, setEditModalOpen] = useState(false);
@@ -89,6 +92,7 @@ const loadData = async () => {
     const budData = await budRes.json();
 
     if (tripData?.travelers) setNumTravelers(tripData.travelers);
+    if (typeof tripData?.name === "string") setTripName(tripData.name);
 
     const budgetCats =
       Array.isArray(budData) && budData.length > 0
@@ -145,6 +149,7 @@ const loadData = async () => {
         const budData = await budRes.json();
 
         if (tripData?.travelers) setNumTravelers(tripData.travelers);
+        if (typeof tripData?.name === "string") setTripName(tripData.name);
 
         const budgetCats =
           Array.isArray(budData) && budData.length > 0
@@ -344,6 +349,7 @@ setExpenses((prev) =>
     paidBy: "",
     doNotSplit: false,
     amountPerTraveler: 0,
+    reservationId: null,
   });
 };
 
@@ -483,7 +489,7 @@ const sortedExpenses = [...filteredExpenses].sort((a, b) => {
         <section className="mx-auto max-w-7xl space-y-8">
           <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
             <div>
-              <p className="mb-2 text-sm font-semibold uppercase tracking-[0.22em] text-zinc-500">Tripilot</p>
+              <p className="mb-2 text-sm font-semibold uppercase tracking-[0.22em] text-zinc-500">{tripName || t.hero.headline}</p>
               <h1 className="text-4xl font-extrabold tracking-tight">{t.expensespage.title}</h1>
               <p className="mt-3 max-w-2xl text-lg leading-8 text-zinc-600">
                 {t.expensespage.intro}
@@ -595,6 +601,11 @@ const sortedExpenses = [...filteredExpenses].sort((a, b) => {
                                   <strong>{t.expensespage.amountPerTraveler}:</strong>{" "}
                                   {e.amountPerTraveler.toFixed(2)} EUR
                                 </p>
+                                {e.reservationId && (
+                                  <span className="inline-flex rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
+                                    {t.expensespage.linkedReservation}
+                                  </span>
+                                )}
                                       <div className="pt-3">
         <Button
           onClick={() => {

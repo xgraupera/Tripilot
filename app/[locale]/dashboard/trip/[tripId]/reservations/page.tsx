@@ -33,6 +33,8 @@ endDate: string;
   link: string;
   category: string;
   expanded?: boolean;
+  linkedExpenseIds?: string[];
+  linkedExpenseAmount?: number;
 }
 
 interface BudgetCategory {
@@ -48,6 +50,7 @@ interface ExpenseForm {
   amount: number;
   paidBy: string;
   doNotSplit: boolean;
+  reservationId?: number | null;
 }
 
 
@@ -85,6 +88,7 @@ const t = locale === "es" ? es : en;
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [budgetCategories, setBudgetCategories] = useState<BudgetCategory[]>([]);
+  const [tripName, setTripName] = useState("");
   const [showReservationForm, setShowReservationForm] = useState(false);
   const [reservationForm, setReservationForm] = useState<ReservationItem>({
   id: undefined,
@@ -122,6 +126,7 @@ function debounce<T extends (...args: any[]) => any>(
     amount: 0,
     paidBy: "",
     doNotSplit: false,
+    reservationId: null,
   });
   const [currentReservation, setCurrentReservation] = useState<ReservationItem | null>(null);
   const [categoryFilter, setCategoryFilter] = useState("All");
@@ -133,12 +138,15 @@ const [userId, setUserId] = useState<string>("");
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [resReservations, resBudget] = await Promise.all([
+        const [resReservations, resBudget, resTrip] = await Promise.all([
           fetch(`/api/reservations?tripId=${tripIdNum}`),
           fetch(`/api/budget?tripId=${tripIdNum}`),
+          fetch(`/api/trips/${tripIdNum}`),
         ]);
         const { reservations } = await resReservations.json();
         const budgetData = await resBudget.json();
+        const tripData = resTrip.ok ? await resTrip.json() : {};
+        if (typeof tripData?.name === "string") setTripName(tripData.name);
 
         const fetchUser = async () => {
     const res = await fetch("/api/auth/session");
@@ -170,6 +178,8 @@ endDate: r.endDate
               type: r.type || "Unknown",
               amount: r.amount || 0,
               confirmed: r.confirmed || false,
+              linkedExpenseIds: r.linkedExpenseIds || [],
+              linkedExpenseAmount: Number(r.linkedExpenseAmount) || 0,
               expanded: false,
               isPredefined: false,
             }))
@@ -350,6 +360,8 @@ const saveReservations = async () => {
       amount: reservation.amount || 0,
       paidBy: "",
       doNotSplit: false,
+      reservationId:
+        typeof reservation.id === "number" ? reservation.id : null,
     });
     setShowExpenseForm(true);
   };
@@ -372,7 +384,30 @@ const res = await fetch("/api/expenses", {
 });
 
       if (res.ok) {
+        const data = await res.json().catch(() => null);
+        const savedExpense = data?.expenses?.[0];
         showToast({ title: t.reservationspage.expenseAdded, variant: "success" });
+        if (currentReservation?.id) {
+          setRows((prev) =>
+            prev.map((row) =>
+              row.id === currentReservation.id
+                ? {
+                    ...row,
+                    confirmed: true,
+                    linkedExpenseIds: savedExpense?.id
+                      ? [
+                          ...(row.linkedExpenseIds || []),
+                          String(savedExpense.id),
+                        ]
+                      : row.linkedExpenseIds,
+                    linkedExpenseAmount:
+                      (Number(row.linkedExpenseAmount) || 0) +
+                      (Number(savedExpense?.amount) || Number(expenseForm.amount) || 0),
+                  }
+                : row
+            )
+          );
+        }
         setShowExpenseForm(false);
       } else showToast({ title: t.reservationspage.expenseError, variant: "error" });
     } catch (err) {
@@ -486,7 +521,7 @@ const submitReservation = async () => {
         <section className="mx-auto max-w-7xl space-y-8">
           <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
             <div>
-              <p className="mb-2 text-sm font-semibold uppercase tracking-[0.22em] text-zinc-500">Tripilot</p>
+              <p className="mb-2 text-sm font-semibold uppercase tracking-[0.22em] text-zinc-500">{tripName || t.hero.headline}</p>
               <h1 className="text-4xl font-extrabold tracking-tight">{t.reservationspage.title}</h1>
               <p className="mt-3 max-w-2xl text-lg leading-8 text-zinc-600">
                 {t.reservationspage.intro}
@@ -549,6 +584,14 @@ const submitReservation = async () => {
                           <p className="font-bold text-lg">{r.type}</p>
                           <p>{t.reservationspage.amount}: {r.amount || 0} EUR</p>
                           <p>{t.reservationspage.from}: {formatDate(r.startDate) || "-"} - {t.reservationspage.to}: {formatDate(r.endDate) || "-"}</p>
+                          {Number(r.linkedExpenseAmount) > 0 && (
+                            <span className="mt-1 inline-flex w-fit rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
+                              {t.reservationspage.linkedExpense.replace(
+                                "{{amount}}",
+                                `${Number(r.linkedExpenseAmount).toFixed(2)} EUR`
+                              )}
+                            </span>
+                          )}
                         </div>
                         <button
                          onClick={() => deleteReservation(r)}

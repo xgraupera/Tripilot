@@ -77,9 +77,11 @@ type DistributionItem = {
 type PendingSimulation = {
   trip: {
     name: string;
+    origin: string;
     startDate: string;
     endDate: string;
     travelers: number;
+    targetBudget: number;
     latitude: number;
     longitude: number;
   };
@@ -317,7 +319,8 @@ const initialSimulation = buildSimulationDefaults("madrid", "tokyo", 2, 14);
 function buildPendingSimulation(
   simulation: SimulatorState,
   result: SimulationResult,
-  destinationName: string
+  destinationName: string,
+  originName: string
 ): PendingSimulation {
   const startDate = new Date();
   const endDate = new Date(startDate);
@@ -336,9 +339,11 @@ function buildPendingSimulation(
   return {
     trip: {
       name: destinationName,
+      origin: originName,
       startDate: datePayload(startDate),
       endDate: datePayload(endDate),
       travelers: simulation.travelers,
+      targetBudget: simulation.budget,
       latitude: destinationProfile.latitude,
       longitude: destinationProfile.longitude,
     },
@@ -490,7 +495,8 @@ export default function HomePage() {
       buildPendingSimulation(
         simulation,
         result,
-        copy.simulator.cities[simulation.destination]
+        copy.simulator.cities[simulation.destination],
+        copy.simulator.cities[simulation.origin]
       );
 
     setSavingSimulation(true);
@@ -545,7 +551,7 @@ export default function HomePage() {
         <meta name="description" content={t.description} />
       </Head>
 
-      <main className="min-h-screen bg-white text-black">
+      <main className="-mt-[env(safe-area-inset-top)] min-h-screen bg-black pt-[env(safe-area-inset-top)] text-black">
         <section className="border-b border-black bg-black text-white">
           <div className="mx-auto grid min-h-[86vh] max-w-7xl items-center gap-12 px-6 py-10 md:grid-cols-[0.9fr_1.1fr] md:px-10 lg:px-12">
             <div className="space-y-8">

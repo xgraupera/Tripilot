@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Info, WalletCards } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Bot, Info, Loader2, WalletCards } from "lucide-react";
 import en from "@/i18n/en.json";
 import es from "@/i18n/es.json";
 
@@ -15,8 +15,34 @@ interface Props {
   tripId: number;
   locale?: string;
   defaults?: Record<string, number>;
+  targetBudget?: number | null;
+  origin?: string | null;
+  tripName?: string;
+  durationDays?: number;
+  travelers?: number;
   onComplete: (totalBudget: number) => void;
 }
+
+type AiState = {
+  status: "idle" | "loading" | "ready" | "error";
+  source?: "ai" | "fallback";
+  fit?: "fits" | "tight" | "unrealistic";
+  summary?: string;
+  warnings: string[];
+};
+
+type BudgetSetupData = {
+  source?: "ai" | "fallback";
+  fit?: "fits" | "tight" | "unrealistic";
+  summary?: string;
+  recommendedBudget?: number;
+  budgetGap?: number;
+  targetBudget?: number;
+  categories?: Array<{ category: string; amount: number; reason?: string }>;
+  warnings?: string[];
+};
+
+const AI_BUDGET_CACHE_VERSION = 6;
 
 const BUDGET_CATEGORIES: BudgetCategory[] = [
   { key: "Flights", type: "fixed", group: "main" },
@@ -34,10 +60,23 @@ export default function BudgetSetupWizard({
   tripId,
   locale = "en",
   defaults,
+  targetBudget,
+  origin,
+  tripName,
+  durationDays,
+  travelers,
   onComplete,
 }: Props) {
   const t = locale === "es" ? es : en;
   const [saving, setSaving] = useState(false);
+  const [aiState, setAiState] = useState<AiState>({
+    status: "idle",
+    warnings: [],
+  });
+  const [setupTargetBudget, setSetupTargetBudget] = useState(() =>
+    targetBudget && targetBudget > 0 ? String(Math.round(targetBudget)) : ""
+  );
+  const aiRequested = useRef(false);
   const [values, setValues] = useState<Record<string, number>>(() =>
     BUDGET_CATEGORIES.reduce(
       (acc, category) => ({
@@ -48,6 +87,106 @@ export default function BudgetSetupWizard({
     )
   );
 
+  async function requestAiBudget(target: number, forceRefresh = false) {
+    if (!target || target <= 0) {
+      setAiState({
+        status: "error",
+        summary: t.tripmainpage.budgetSetupTargetRequired,
+        warnings: [],
+      });
+      return;
+    }
+
+    const requestPayload = {
+      origin: origin || "",
+      destination: tripName || "",
+      totalBudget: target,
+      currency: "EUR",
+      locale,
+      travelers: travelers || 1,
+      durationDays: durationDays || 1,
+    };
+    const cacheKey = `tripilot.aiBudgetSetup.${JSON.stringify(requestPayload)}`;
+
+    setAiState({ status: "loading", warnings: [] });
+
+    if (!forceRefresh) {
+      try {
+        const cached = window.localStorage.getItem(cacheKey);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (
+            Date.now() - Number(parsed.createdAt) < 30 * 60 * 1000 &&
+            parsed.version === AI_BUDGET_CACHE_VERSION &&
+            hasValidCategories(parsed.data)
+          ) {
+            applyAiBudget(parsed.data);
+            return;
+          }
+          window.localStorage.removeItem(cacheKey);
+        }
+      } catch {
+        window.localStorage.removeItem(cacheKey);
+      }
+    }
+
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 45_000);
+
+    try {
+      const res = await fetch("/api/ai/budget-setup", {
+        method: "POST",
+        signal: controller.signal,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(requestPayload),
+      });
+
+      if (!res.ok) {
+        setAiState({
+          status: "error",
+          summary: t.tripmainpage.budgetSetupAiError,
+          warnings: [],
+        });
+        return;
+      }
+
+      const data = await res.json();
+      if (!hasValidCategories(data)) {
+        applyAiBudget(buildLocalBudget(target));
+        return;
+      }
+      if (data.source === "ai") {
+        window.localStorage.setItem(
+          cacheKey,
+          JSON.stringify({
+            version: AI_BUDGET_CACHE_VERSION,
+            createdAt: Date.now(),
+            data,
+          })
+        );
+      } else {
+        window.localStorage.removeItem(cacheKey);
+      }
+      applyAiBudget(data);
+    } catch {
+      applyAiBudget(buildLocalBudget(target));
+    } finally {
+      window.clearTimeout(timeout);
+    }
+  }
+
+  useEffect(() => {
+    if (defaults || !targetBudget || targetBudget <= 0 || aiRequested.current) {
+      return;
+    }
+
+    aiRequested.current = true;
+    setSetupTargetBudget(String(Math.round(targetBudget)));
+    requestAiBudget(targetBudget);
+  }, [defaults, durationDays, targetBudget, travelers, tripName, origin, locale]);
+
+  const activeTargetBudget = Number(setupTargetBudget) || 0;
+
   const total = useMemo(
     () =>
       BUDGET_CATEGORIES.reduce(
@@ -56,6 +195,147 @@ export default function BudgetSetupWizard({
       ),
     [values]
   );
+
+  function buildLocalBudget(target: number): BudgetSetupData {
+    const days = Math.max(1, durationDays || 1);
+    const people = Math.max(1, travelers || 1);
+    const nights = Math.max(1, days - 1);
+    const rooms = Math.max(1, Math.ceil(people / 2));
+    const source = (origin || "").toLowerCase();
+    const destination = (tripName || "").toLowerCase();
+    const sourceZone = detectZone(source);
+    const destinationZone = detectZone(destination);
+    const intraEurope = sourceZone === "europe" && destinationZone === "europe";
+    const sameCountry =
+      Boolean(source) &&
+      Boolean(destination) &&
+      ((source.includes("spain") && destination.includes("spain")) ||
+        (source.includes("espana") && destination.includes("espana")) ||
+        (source.includes("españa") && destination.includes("españa")));
+    const expensive =
+      destination.includes("tokyo") ||
+      destination.includes("new york") ||
+      destination.includes("london") ||
+      destination.includes("paris");
+    const longTrip = days >= 5;
+    const needsSim = !intraEurope && sourceZone !== destinationZone;
+    const shortTripFactor = days <= 2 ? 0.68 : days <= 3 ? 0.82 : 1;
+    const routeFactor = sameCountry ? 0.76 : intraEurope ? (days <= 3 ? 0.82 : 0.88) : 1;
+    const flightBase = sameCountry ? 65 : intraEurope ? (days <= 3 ? 95 : 115) : expensive ? 680 : 240;
+    const nightlyBase = (expensive ? 145 : 95) * routeFactor;
+    const dailyBase = (expensive ? 68 : 45) * routeFactor;
+    const base: Record<string, number> = {
+      Flights: flightBase * people,
+      Accommodation: nightlyBase * nights * rooms,
+      "Internal Transport": longTrip
+        ? (expensive ? 180 : sameCountry ? 60 : intraEurope ? 80 : 120)
+        : 0,
+      Health: intraEurope ? 0 : 35 * people,
+      Documentation: intraEurope ? 0 : 25 * people,
+      Activities:
+        (expensive ? 210 : 160) *
+        routeFactor *
+        shortTripFactor *
+        Math.max(0.75, people / 2),
+      Meals: dailyBase * people * days,
+      "Technology/SIM": needsSim ? 22 * people : 0,
+      Others: Math.max(
+        intraEurope ? (days <= 3 ? 35 : 50) : 80,
+        dailyBase * people * days * 0.1
+      ),
+    };
+    const baseTotal = Object.values(base).reduce((sum, value) => sum + value, 0);
+    const recommendedBudget =
+      Math.ceil((baseTotal * (intraEurope && days <= 3 ? 1.04 : 1.08)) / 50) *
+      50;
+    const fit =
+      target < recommendedBudget * 0.78
+        ? "unrealistic"
+        : target < recommendedBudget * 0.95
+          ? "tight"
+          : "fits";
+    const active = BUDGET_CATEGORIES.filter((category) => base[category.key] > 0);
+    const activeTotal = active.reduce(
+      (sum, category) => sum + base[category.key],
+      0
+    );
+    const categories = active.map((category) => ({
+      category: category.key,
+      amount: Math.max(
+        0,
+        Math.round((base[category.key] / activeTotal) * recommendedBudget)
+      ),
+      reason: "Local estimate",
+    }));
+    const roundedTotal = categories.reduce((sum, item) => sum + item.amount, 0);
+    const delta = Math.round(recommendedBudget - roundedTotal);
+    const others = categories.find((item) => item.category === "Others");
+    if (others) others.amount = Math.max(0, others.amount + delta);
+
+    return {
+      source: "fallback",
+      fit,
+      summary:
+        locale === "es"
+          ? `Tripilot ha preparado una propuesta local de ${formatCurrency(recommendedBudget)} usando origen, destino, dias y viajeros.`
+          : `Tripilot prepared a local proposal of ${formatCurrency(recommendedBudget)} using origin, destination, days, and travelers.`,
+      recommendedBudget,
+      targetBudget: target,
+      budgetGap: Math.max(0, recommendedBudget - target),
+      categories,
+      warnings:
+        target < recommendedBudget
+          ? [
+              formatTemplate(t.tripmainpage.budgetSetupLowBudgetWarning, {
+                recommended: formatCurrency(recommendedBudget),
+                gap: formatCurrency(recommendedBudget - target),
+              }),
+            ]
+          : [],
+    };
+  }
+
+  function applyAiBudget(data: BudgetSetupData) {
+    const suggestions = Array.isArray(data.categories) ? data.categories : [];
+
+    setValues((current) => {
+      const next = { ...current };
+      suggestions.forEach((suggestion: any) => {
+        const key = suggestion.category;
+        if (BUDGET_CATEGORIES.some((category) => category.key === key)) {
+          next[key] = Number(suggestion.amount) || 0;
+        }
+      });
+      return next;
+    });
+
+    setAiState({
+      status: "ready",
+      source: data.source === "fallback" ? "fallback" : "ai",
+      fit: ["fits", "tight", "unrealistic"].includes(data.fit || "")
+        ? data.fit
+        : undefined,
+      summary:
+        typeof data.summary === "string"
+          ? data.summary
+          : t.tripmainpage.budgetSetupAiReady,
+      warnings: Array.isArray(data.warnings)
+        ? data.warnings.filter((warning: unknown) => typeof warning === "string")
+        : [],
+    });
+  }
+
+  function hasValidCategories(data: any) {
+    return (
+      data &&
+      Array.isArray(data.categories) &&
+      data.categories.some(
+        (item: any) =>
+          BUDGET_CATEGORIES.some((category) => category.key === item.category) &&
+          Number(item.amount) > 0
+      )
+    );
+  }
 
   function updateCategory(key: string, value: string) {
     setValues((current) => ({ ...current, [key]: Number(value) || 0 }));
@@ -83,8 +363,8 @@ export default function BudgetSetupWizard({
   }
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/45 px-4 backdrop-blur-sm">
-      <section className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-zinc-200 bg-[#fafafa] p-6 shadow-2xl">
+    <div className="fixed inset-0 z-[2147483647] flex h-screen min-h-screen w-screen items-start justify-center overflow-y-auto bg-black/80 px-3 py-4 backdrop-blur-sm [min-height:100dvh] sm:items-center sm:px-4 sm:py-8">
+      <section className="max-h-[calc(100dvh-2rem)] w-full max-w-3xl overflow-y-auto rounded-3xl border border-zinc-200 bg-[#fafafa] p-4 shadow-2xl sm:max-h-[90vh] sm:p-6">
         
           <div className="mb-6 flex flex-col gap-4">
           <div>
@@ -110,12 +390,93 @@ export default function BudgetSetupWizard({
               <li>{t.tripmainpage.budgetSetupTipCategories}</li>
             </ul>
           </div>
+          {!defaults && (
+            <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                  <p className="mb-2 flex items-center gap-2 text-sm font-bold text-black">
+                    <Bot className="h-4 w-4" />
+                    {t.tripmainpage.budgetSetupAiTitle}
+                  </p>
+                  <p className="text-sm leading-6 text-zinc-600">
+                    {activeTargetBudget > 0
+                      ? formatTemplate(t.tripmainpage.budgetSetupTargetBudget, {
+                          amount: formatCurrency(activeTargetBudget),
+                        })
+                      : t.tripmainpage.budgetSetupTargetMissing}
+                  </p>
+                </div>
+                {aiState.fit && (
+                  <span className={fitClass(aiState.fit)}>
+                    {fitLabel(aiState.fit, t)}
+                  </span>
+                )}
+              </div>
+
+              <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+                <label className="flex-1">
+                  <span className="mb-1 block text-xs font-bold uppercase tracking-wide text-zinc-500">
+                    {t.tripmainpage.budgetSetupTargetInput}
+                  </span>
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={setupTargetBudget}
+                    onChange={(event) =>
+                      setSetupTargetBudget(event.target.value)
+                    }
+                    className="h-11 w-full rounded-xl border border-zinc-300 bg-zinc-50 px-3 outline-none transition focus:border-black focus:bg-white"
+                    placeholder="0"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => requestAiBudget(activeTargetBudget, true)}
+                  disabled={aiState.status === "loading" || activeTargetBudget <= 0}
+                  className="inline-flex h-11 items-center justify-center rounded-full bg-black px-5 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-60 sm:self-end"
+                >
+                  {aiState.status === "loading"
+                    ? t.tripmainpage.budgetSetupAiLoading
+                    : t.tripmainpage.budgetSetupGenerateAi}
+                </button>
+              </div>
+
+              {aiState.status === "loading" && (
+                <p className="mt-3 flex items-center gap-2 text-sm font-semibold text-zinc-600">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  {t.tripmainpage.budgetSetupAiLoading}
+                </p>
+              )}
+
+              {aiState.summary && aiState.status !== "loading" && (
+                <p className="mt-3 text-sm leading-6 text-zinc-600">
+                  {aiState.summary}
+                </p>
+              )}
+
+              {aiState.warnings.length > 0 && (
+                <ul className="mt-3 space-y-1 text-sm leading-6 text-zinc-600">
+                  {aiState.warnings.map((warning) => (
+                    <li key={warning}>{warning}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
           <div className="mx-auto w-full max-w-xs rounded-md border border-zinc-200 bg-white p-4 text-center">
     <WalletCards className="mx-auto mb-2 h-5 w-5 text-black" />
     <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
       {t.tripmainpage.budgetSetupTotal}
     </p>
     <p className="text-2xl font-extrabold">{total.toFixed(2)} EUR</p>
+    {activeTargetBudget > 0 && total > 0 && (
+      <p className="mt-2 text-xs font-semibold text-zinc-500">
+        {formatTemplate(t.tripmainpage.budgetSetupObjectiveCompare, {
+          objective: formatCurrency(activeTargetBudget),
+        })}
+      </p>
+    )}
   </div>
         </div>
 
@@ -215,4 +576,99 @@ function categoryLabel(key: string, t: typeof es) {
   };
 
   return labels[key] || key;
+}
+
+function formatCurrency(value: number) {
+  return new Intl.NumberFormat("es-ES", {
+    style: "currency",
+    currency: "EUR",
+    maximumFractionDigits: 0,
+  }).format(value);
+}
+
+function formatTemplate(template: string, values: Record<string, string>) {
+  return Object.entries(values).reduce(
+    (text, [key, value]) => text.replace(`{{${key}}}`, value),
+    template
+  );
+}
+
+function fitLabel(fit: NonNullable<AiState["fit"]>, t: typeof es) {
+  if (fit === "fits") return t.tripmainpage.budgetSetupFitFits;
+  if (fit === "tight") return t.tripmainpage.budgetSetupFitTight;
+  return t.tripmainpage.budgetSetupFitUnrealistic;
+}
+
+function fitClass(fit: NonNullable<AiState["fit"]>) {
+  const base =
+    "inline-flex rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wide";
+  if (fit === "fits") return `${base} bg-emerald-50 text-emerald-700`;
+  if (fit === "tight") return `${base} bg-amber-50 text-amber-700`;
+  return `${base} bg-red-50 text-red-700`;
+}
+
+function detectZone(value: string) {
+  const normalized = value.toLowerCase();
+  if (
+    normalized.includes("spain") ||
+    normalized.includes("espana") ||
+    normalized.includes("españa") ||
+    normalized.includes("madrid") ||
+    normalized.includes("barcelona") ||
+    normalized.includes("rome") ||
+    normalized.includes("roma") ||
+    normalized.includes("italy") ||
+    normalized.includes("italia") ||
+    normalized.includes("france") ||
+    normalized.includes("francia") ||
+    normalized.includes("paris") ||
+    normalized.includes("london") ||
+    normalized.includes("londres") ||
+    normalized.includes("united kingdom") ||
+    normalized.includes("reino unido") ||
+    normalized.includes("england") ||
+    normalized.includes("inglaterra") ||
+    normalized.includes("uk") ||
+    normalized.includes("dublin") ||
+    normalized.includes("ireland") ||
+    normalized.includes("irlanda") ||
+    normalized.includes("vienna") ||
+    normalized.includes("viena") ||
+    normalized.includes("austria") ||
+    normalized.includes("prague") ||
+    normalized.includes("praga") ||
+    normalized.includes("czech") ||
+    normalized.includes("chequia") ||
+    normalized.includes("portugal") ||
+    normalized.includes("germany") ||
+    normalized.includes("alemania") ||
+    normalized.includes("netherlands") ||
+    normalized.includes("paises bajos") ||
+    normalized.includes("países bajos")
+  ) {
+    return "europe";
+  }
+
+  if (
+    normalized.includes("tokyo") ||
+    normalized.includes("japan") ||
+    normalized.includes("japon") ||
+    normalized.includes("japón") ||
+    normalized.includes("bangkok") ||
+    normalized.includes("thailand") ||
+    normalized.includes("asia")
+  ) {
+    return "asia";
+  }
+
+  if (
+    normalized.includes("new york") ||
+    normalized.includes("united states") ||
+    normalized.includes("usa") ||
+    normalized.includes("america")
+  ) {
+    return "america";
+  }
+
+  return "other";
 }
