@@ -108,7 +108,14 @@ export function FeedbackHost() {
 
       {confirm && (
         <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/45 px-4 backdrop-blur-sm">
-          <section className="w-full max-w-md rounded-3xl border border-zinc-200 bg-white p-6 text-black shadow-2xl">
+          <section className="relative max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-3xl border border-zinc-200 bg-white p-6 text-black shadow-2xl">
+            <button
+              onClick={() => resolveConfirm(false)}
+              className="absolute right-4 top-4 grid h-9 w-9 place-items-center rounded-full border border-zinc-200 bg-white text-zinc-500 shadow-sm transition hover:border-black hover:text-black"
+              aria-label="Close"
+            >
+              <X className="h-4 w-4" />
+            </button>
             <div className="flex items-start gap-3">
               <div
                 className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${

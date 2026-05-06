@@ -42,7 +42,7 @@ type BudgetSetupData = {
   warnings?: string[];
 };
 
-const AI_BUDGET_CACHE_VERSION = 6;
+const AI_BUDGET_CACHE_VERSION = 7;
 
 const BUDGET_CATEGORIES: BudgetCategory[] = [
   { key: "Flights", type: "fixed", group: "main" },

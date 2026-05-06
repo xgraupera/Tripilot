@@ -9,7 +9,7 @@ const AI_TIMEOUT_MS = 40_000;
 const CACHE_TTL_MS = 30 * 60 * 1000;
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 const RATE_LIMIT_MAX_CALLS = 8;
-const BUDGET_SETUP_VERSION = 6;
+const BUDGET_SETUP_VERSION = 7;
 
 const globalForAi = globalThis as unknown as {
   tripilotBudgetSetupCache?: Map<string, { expiresAt: number; value: BudgetSetupResponse }>;
@@ -548,43 +548,57 @@ function normalizeRouteContext(
     "long_haul",
     "unknown",
   ];
-  const relation = relations.includes(data?.relation)
+  const originRegion =
+    typeof data?.originRegion === "string" && data.originRegion.trim()
+      ? data.originRegion.trim().slice(0, 80)
+      : fallback.originRegion;
+  const destinationRegion =
+    typeof data?.destinationRegion === "string" &&
+    data.destinationRegion.trim()
+      ? data.destinationRegion.trim().slice(0, 80)
+      : fallback.destinationRegion;
+  const sameAiRegion =
+    originRegion.trim().length > 0 &&
+    destinationRegion.trim().length > 0 &&
+    originRegion.trim().toLowerCase() === destinationRegion.trim().toLowerCase();
+  const parsedRelation = relations.includes(data?.relation)
     ? (data.relation as RouteRelation)
     : fallback.relation;
+  const relation =
+    sameAiRegion && parsedRelation === "long_haul"
+      ? "same_region"
+      : parsedRelation;
   const isDomestic = relation === "domestic";
   const hasAiEconomicArea = typeof data?.sameEconomicArea === "boolean";
   const sameEconomicArea = isDomestic
     ? true
+    : sameAiRegion
+      ? true
     : hasAiEconomicArea
       ? Boolean(data.sameEconomicArea)
       : fallback.sameEconomicArea;
+  const isSharedTravelArea =
+    isDomestic || sameEconomicArea || relation === "same_region";
 
   return {
     relation,
-    originRegion:
-      typeof data?.originRegion === "string" && data.originRegion.trim()
-        ? data.originRegion.trim().slice(0, 80)
-        : fallback.originRegion,
-    destinationRegion:
-      typeof data?.destinationRegion === "string" &&
-      data.destinationRegion.trim()
-        ? data.destinationRegion.trim().slice(0, 80)
-        : fallback.destinationRegion,
+    originRegion,
+    destinationRegion,
     sameEconomicArea,
     requiresSim:
-      isDomestic
+      isSharedTravelArea
         ? false
         : typeof data?.requiresSim === "boolean"
           ? data.requiresSim
           : fallback.requiresSim,
     requiresDocumentationBudget:
-      isDomestic
+      isSharedTravelArea
         ? false
         : typeof data?.requiresDocumentationBudget === "boolean"
           ? data.requiresDocumentationBudget
           : fallback.requiresDocumentationBudget,
     requiresHealthBudget:
-      isDomestic
+      isSharedTravelArea
         ? false
         : typeof data?.requiresHealthBudget === "boolean"
           ? data.requiresHealthBudget
@@ -608,13 +622,14 @@ function normalizeSuggestions(
   const routeContext = normalizeRouteContext(data?.routeContext, fallback.routeContext);
   const shouldGuardAgainstInflation =
     input.durationDays <= 3 &&
-    ["domestic", "same_region", "short_haul"].includes(routeContext.relation);
-  const recommendedBudget =
+    (routeContext.sameEconomicArea ||
+      ["domestic", "same_region", "short_haul"].includes(routeContext.relation));
+  let recommendedBudget =
     shouldGuardAgainstInflation && rawRecommendedBudget > fallback.recommendedBudget
       ? Math.round(
           Math.min(
             rawRecommendedBudget,
-            fallback.recommendedBudget * 1.08
+            fallback.recommendedBudget * (input.durationDays <= 2 ? 1.02 : 1.06)
           )
         )
       : rawRecommendedBudget;
@@ -631,23 +646,46 @@ function normalizeSuggestions(
       (item: BudgetSuggestion) =>
         CANONICAL_CATEGORIES.includes(item.category) && item.amount > 0
     );
+  const rawEstimateRecord = CANONICAL_CATEGORIES.reduce(
+    (acc, category) => ({
+      ...acc,
+      [category]:
+        rawSuggestions.find(
+          (item: BudgetSuggestion) => item.category === category
+        )?.amount ?? 0,
+    }),
+    {} as Record<CanonicalCategory, number>
+  );
+  const enforcedEstimates = enforceRouteCategoryRules(
+    rawEstimateRecord,
+    input,
+    routeContext
+  );
+  const rawAdminCosts =
+    rawEstimateRecord.Health +
+    rawEstimateRecord.Documentation +
+    rawEstimateRecord["Technology/SIM"];
+  const enforcedAdminCosts =
+    enforcedEstimates.Health +
+    enforcedEstimates.Documentation +
+    enforcedEstimates["Technology/SIM"];
+  const adminCostsRemoved = rawAdminCosts > enforcedAdminCosts;
+
+  if (rawSuggestions.length > 0 && adminCostsRemoved) {
+    const enforcedTotal = Object.values(enforcedEstimates).reduce(
+      (sum, value) => sum + value,
+      0
+    );
+    if (enforcedTotal > 0) {
+      const adjustedBudget = Math.ceil((enforcedTotal * 1.06) / 50) * 50;
+      recommendedBudget = Math.min(recommendedBudget, adjustedBudget);
+    }
+  }
+
   const categories =
     rawSuggestions.length > 0
       ? scaleToTotal(
-          enforceRouteCategoryRules(
-            CANONICAL_CATEGORIES.reduce(
-              (acc, category) => ({
-                ...acc,
-                [category]:
-                  rawSuggestions.find(
-                    (item: BudgetSuggestion) => item.category === category
-                  )?.amount ?? 0,
-              }),
-              {} as Record<CanonicalCategory, number>
-            ),
-            input,
-            routeContext
-          ),
+          enforcedEstimates,
           recommendedBudget
         ).map((item) => ({
           ...item,
@@ -666,25 +704,44 @@ function normalizeSuggestions(
     { ...input, totalBudget: input.totalBudget },
     recommendedBudget
   );
+  const aiSummary =
+    typeof data?.summary === "string" && data.summary.trim()
+      ? data.summary.trim()
+      : fallback.summary;
+  const summary =
+    recommendedBudget !== rawRecommendedBudget
+      ? input.locale === "es"
+        ? `Tripilot ha ajustado la propuesta a ${recommendedBudget} ${input.currency || "EUR"} usando origen, destino, dias y viajeros, sin mantener partidas que la ruta no necesita.`
+        : `Tripilot adjusted the proposal to ${recommendedBudget} ${input.currency || "EUR"} using origin, destination, days, and travelers, without keeping categories the route does not need.`
+      : aiSummary;
+  const routeWarning =
+    adminCostsRemoved && input.locale === "es"
+      ? "No se incluyen SIM, documentacion o salud cuando la ruta se clasifica como misma zona de viaje, salvo que lo anadas manualmente."
+      : adminCostsRemoved
+        ? "SIM, documentation, or health are not included when the route is classified as the same travel area unless you add them manually."
+        : "";
 
   return {
     source: "ai",
     fit: ["fits", "tight", "unrealistic"].includes(data?.fit)
       ? data.fit
       : fallback.fit,
-    summary:
-      typeof data?.summary === "string" && data.summary.trim()
-        ? data.summary.trim()
-        : fallback.summary,
+    summary,
     recommendedBudget,
     budgetGap,
     targetBudget: input.totalBudget,
     routeContext,
     categories: categories.length > 0 ? categories : fallback.categories,
     warnings:
-      budgetGap > 0 && lowWarning && !warnings.includes(lowWarning)
-        ? [...warnings, lowWarning]
-        : warnings,
+      [
+        ...warnings,
+        ...(routeWarning && !warnings.includes(routeWarning)
+          ? [routeWarning]
+          : []),
+        ...(budgetGap > 0 && lowWarning && !warnings.includes(lowWarning)
+          ? [lowWarning]
+          : []),
+      ],
   } satisfies BudgetSetupResponse;
 }
 
@@ -853,7 +910,7 @@ export async function POST(req: Request) {
           {
             role: "system",
             content:
-              "You are Tripilot AI. Create a practical whole-trip budget setup. Use only canonical categories. First infer routeContext from BOTH origin and destination: decide whether the trip is domestic, same_region, short_haul, long_haul, or unknown, infer originRegion and destinationRegion, and decide if SIM, documentation, or health budget is actually needed. This routeContext is the source of truth for those categories, so do not add SIM, documentation, or health budget unless routeContext says it is needed. Use trip duration, travelers, target budget, travel style, and comfort level. The user's totalBudget is their target, not the amount you must force. Propose a realistic recommendedBudget for a normal traveler, not a luxury or worst-case budget, and make category amounts sum close to recommendedBudget. For short same-region trips of 1-3 days, do not pad the estimate: assume low-cost or standard flights, nights = days - 1, modest activities, no intercity transport unless needed, and a small safety margin. If the target is too low, clearly warn that it is tight or unrealistic and provide budgetGap. Respond in the requested locale.",
+              "You are Tripilot AI. Create a practical whole-trip budget setup. Use only canonical categories. First infer routeContext from BOTH origin and destination: decide whether the trip is domestic, same_region, short_haul, long_haul, or unknown, infer originRegion and destinationRegion, decide whether they share a practical travel/economic area, and decide if SIM, documentation, or health budget is actually needed. This routeContext is the source of truth for those categories. If the trip is within the same practical European/EU/Schengen-style travel area, set relation to same_region, sameEconomicArea to true, and normally set requiresSim, requiresDocumentationBudget, and requiresHealthBudget to false unless you can explain a concrete exception. Use trip duration, travelers, target budget, travel style, and comfort level. The user's totalBudget is their target, not the amount you must force. Propose a realistic recommendedBudget for a normal traveler, not a luxury or worst-case budget, and make category amounts sum close to recommendedBudget. For short same-region trips of 1-3 days, do not pad the estimate: assume low-cost or standard flights, nights = days - 1, modest activities, no intercity transport unless needed, and a small safety margin. If the target is too low, clearly warn that it is tight or unrealistic and provide budgetGap. Respond in the requested locale.",
           },
           {
             role: "user",
