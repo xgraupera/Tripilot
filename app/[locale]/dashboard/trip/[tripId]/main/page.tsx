@@ -1,9 +1,9 @@
 ﻿"use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ElementType } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { SessionProvider } from "next-auth/react";
 import {
   CalendarDays,
@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import NavBar from "@/components/NavBar";
 import BudgetSetupWizard from "@/components/BudgetSetupWizard";
+import { showToast } from "@/components/ui/feedback";
 import en from "@/i18n/en.json";
 import es from "@/i18n/es.json";
 import { TRIP_NAME_MAX_LENGTH } from "@/lib/tripLimits";
@@ -47,6 +48,7 @@ export default function TripMainPage() {
 function TripMainContent() {
   const params = useParams<{ locale: string; tripId: string }>();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const locale = params?.locale === "es" ? "es" : "en";
   const tripId = params?.tripId;
   const t = locale === "es" ? es : en;
@@ -55,6 +57,7 @@ function TripMainContent() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const confirmedStripeReturn = useRef(false);
 
   useEffect(() => {
     async function fetchTrip() {
@@ -87,6 +90,51 @@ function TripMainContent() {
 
     fetchTrip();
   }, [tripId]);
+
+  useEffect(() => {
+    const sessionId = searchParams.get("session_id");
+    const paid = searchParams.get("paid");
+
+    if (!tripId || paid !== "1" || !sessionId || confirmedStripeReturn.current) {
+      return;
+    }
+
+    confirmedStripeReturn.current = true;
+
+    async function confirmTripPayment() {
+      try {
+        const res = await fetch("/api/pay/trip/confirm", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tripId: Number(tripId), sessionId }),
+        });
+
+        if (res.ok) {
+          showToast({
+            title:
+              locale === "es"
+                ? "Forecast desbloqueado"
+                : "Forecast unlocked",
+            variant: "success",
+          });
+        } else {
+          showToast({
+            title:
+              locale === "es"
+                ? "No se pudo confirmar el pago"
+                : "Could not confirm payment",
+            variant: "error",
+          });
+        }
+      } finally {
+        router.replace(`/${locale}/dashboard/trip/${tripId}/main`, {
+          scroll: false,
+        });
+      }
+    }
+
+    confirmTripPayment();
+  }, [locale, router, searchParams, tripId]);
 
   const remaining = useMemo(() => {
     if (!draft) return 0;
@@ -295,6 +343,8 @@ function TripMainContent() {
               targetBudget={draft.targetBudget}
               origin={draft.origin}
               tripName={draft.name}
+              destinationLatitude={draft.latitude}
+              destinationLongitude={draft.longitude}
               durationDays={draft.durationDays}
               travelers={draft.travelers}
               onComplete={(totalBudget) =>

@@ -15,17 +15,27 @@
 }
 
 body {
-  background-color: #000000;
+  background-color: #fafafa;
   color: #000000;
   font-family: Arial, Helvetica, sans-serif;
 }
 
 html {
+  background-color: #fafafa;
+}
+
+html:has(.tripilot-landing),
+body:has(.tripilot-landing) {
   background-color: #000000;
 }
 
 input[type="date"] {
+  display: block;
+  width: 100%;
   min-height: 44px;
+  appearance: none;
+  -webkit-appearance: none;
+  border-radius: 0.75rem;
   color-scheme: light;
 }
 

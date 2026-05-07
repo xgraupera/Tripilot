@@ -1,13 +1,13 @@
 "use client";
 
 import NavBar from "@/components/NavBar";
-import { showToast } from "@/components/ui/feedback";
+import { confirmAction, showToast } from "@/components/ui/feedback";
 import { useSession } from "@/types/hooks/useSession";
 import en from "@/i18n/en.json";
 import es from "@/i18n/es.json";
 import { signOut } from "next-auth/react";
-import { useParams, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   CreditCard,
@@ -22,6 +22,7 @@ import {
 export default function ProfileContent() {
   const { data: session, status } = useSession();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const params = useParams();
   const locale = params?.locale === "es" ? "es" : "en";
   const t = locale === "es" ? es : en;
@@ -31,10 +32,48 @@ export default function ProfileContent() {
   const [password1, setPassword1] = useState("");
   const [password2, setPassword2] = useState("");
   const [saving, setSaving] = useState(false);
+  const [canceling, setCanceling] = useState(false);
+  const confirmedStripeReturn = useRef(false);
 
   useEffect(() => {
     if (session?.user?.name) setName(session.user.name);
   }, [session]);
+
+  useEffect(() => {
+    const sessionId = searchParams.get("session_id");
+    const subscriptionStatus = searchParams.get("subscription");
+
+    if (
+      !session?.user?.id ||
+      subscriptionStatus !== "success" ||
+      !sessionId ||
+      confirmedStripeReturn.current
+    ) {
+      return;
+    }
+
+    confirmedStripeReturn.current = true;
+
+    async function confirmSubscription() {
+      try {
+        const res = await fetch("/api/pay/subscription/confirm", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sessionId }),
+        });
+
+        showToast({
+          title: res.ok ? copy.premiumActivated : copy.subscriptionFailed,
+          variant: res.ok ? "success" : "error",
+        });
+      } finally {
+        router.replace(`/${locale}/profile`, { scroll: false });
+        router.refresh();
+      }
+    }
+
+    confirmSubscription();
+  }, [copy.premiumActivated, copy.subscriptionFailed, locale, router, searchParams, session]);
 
   const userLabel = session?.user?.name || session?.user?.email || copy.profile;
   const initial = userLabel.charAt(0).toUpperCase();
@@ -101,7 +140,10 @@ export default function ProfileContent() {
   }
 
   async function openBillingPortal() {
-    const res = await fetch("/api/stripe/portal", { method: "POST" });
+    const res = await fetch("/api/stripe/portal", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+    });
 
     if (!res.ok) {
       console.error(await res.text());
@@ -117,6 +159,36 @@ export default function ProfileContent() {
     }
 
     window.location.href = data.url;
+  }
+
+  async function cancelPremium() {
+    const confirmed = await confirmAction({
+      title: copy.cancelPremium,
+      description: copy.cancelPremiumDescription,
+      confirmLabel: copy.cancelPremium,
+      cancelLabel: copy.keepPremium,
+      variant: "danger",
+    });
+
+    if (!confirmed) return;
+
+    setCanceling(true);
+    try {
+      const res = await fetch("/api/pay/subscription/cancel", {
+        method: "POST",
+      });
+
+      if (!res.ok) {
+        showToast({ title: copy.cancelPremiumFailed, variant: "error" });
+        return;
+      }
+
+      showToast({ title: copy.cancelPremiumSuccess, variant: "success" });
+    } catch {
+      showToast({ title: copy.cancelPremiumFailed, variant: "error" });
+    } finally {
+      setCanceling(false);
+    }
   }
 
   if (status === "loading") {
@@ -291,13 +363,16 @@ export default function ProfileContent() {
                   <p className="mt-1 text-2xl font-extrabold">
                     {isPremium ? copy.premiumActive : copy.standardPlan}
                   </p>
+                  <p className="mt-2 text-sm font-semibold text-zinc-500">
+                    {isPremium ? copy.premiumPrice : copy.standardPrice}
+                  </p>
                 </div>
 
-                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <div className="mt-4">
                   {!isPremium && (
                     <button
                       onClick={goPremium}
-                      className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-black px-5 text-sm font-semibold text-white transition hover:bg-zinc-800"
+                      className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-black px-5 text-sm font-semibold text-white transition hover:bg-zinc-800"
                     >
                       <Crown className="h-4 w-4" />
                       {copy.upgrade}
@@ -305,14 +380,28 @@ export default function ProfileContent() {
                   )}
 
                   {isPremium && (
-                    <button
-                      onClick={openBillingPortal}
-                      className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-black px-5 text-sm font-semibold text-white transition hover:bg-zinc-800"
-                    >
-                      <CreditCard className="h-4 w-4" />
-                      {copy.manageSubscription}
-                    </button>
+                    <div className="grid gap-3">
+                      <button
+                        onClick={openBillingPortal}
+                        className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-black px-5 text-sm font-semibold text-white transition hover:bg-zinc-800"
+                      >
+                        <CreditCard className="h-4 w-4" />
+                        {copy.manageSubscription}
+                      </button>
+                      <button
+                        onClick={cancelPremium}
+                        disabled={canceling}
+                        className="inline-flex h-11 w-full items-center justify-center rounded-full border border-zinc-300 bg-white px-5 text-sm font-semibold text-black transition hover:border-black disabled:opacity-60"
+                      >
+                        {canceling ? copy.cancelingPremium : copy.cancelPremium}
+                      </button>
+                    </div>
                   )}
+                  <p className="mt-3 text-xs leading-5 text-zinc-500">
+                    {isPremium
+                      ? copy.manageSubscriptionHint
+                      : copy.upgradeHint}
+                  </p>
                 </div>
               </section>
             </div>

@@ -22,7 +22,7 @@ export default async function LocaleLayout({
       <main
         className="
           flex-1
-          bg-gray-50
+          bg-zinc-50
           pt-[env(safe-area-inset-top)]
           pb-[env(safe-area-inset-bottom)]
           pb-20

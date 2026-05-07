@@ -524,8 +524,20 @@ const sortedExpenses = [...filteredExpenses].sort((a, b) => {
         {/* Expense Cards by Date */}
         <div className="space-y-8 mt-8">
           {Object.keys(groupedFiltered).length === 0 && (
-            <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-6 text-sm font-medium text-zinc-500">
-              {t.expensespage.empty}
+            <div className="rounded-3xl border border-dashed border-zinc-300 bg-white p-6 text-center shadow-sm sm:p-8">
+              <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-zinc-100 text-black">
+                <Plus className="h-5 w-5" />
+              </div>
+              <p className="mx-auto max-w-sm text-sm font-medium leading-6 text-zinc-500">
+                {t.expensespage.empty}
+              </p>
+              <button
+                type="button"
+                onClick={() => setModalOpen(true)}
+                className="mt-5 inline-flex h-11 items-center justify-center rounded-full bg-black px-5 text-sm font-semibold text-white transition hover:bg-zinc-800"
+              >
+                {t.expensespage.addExpense}
+              </button>
             </div>
           )}
           {Object.entries(groupedFiltered)
@@ -643,7 +655,7 @@ const sortedExpenses = [...filteredExpenses].sort((a, b) => {
 
         {/* Modal for Adding Expense */}
 <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-  <DialogContent className="w-[92vw] rounded-3xl border border-zinc-200 bg-white p-6 shadow-2xl sm:max-w-md">
+  <DialogContent className="w-[92vw] rounded-3xl border border-zinc-200 bg-white p-6 shadow-[0_24px_80px_rgba(0,0,0,0.18)] sm:max-w-md">
     <DialogHeader className="border-b border-zinc-100 pb-4">
       <DialogTitle className="text-2xl font-extrabold text-black">
         {t.expensespage.addExpenseTitle}
@@ -761,7 +773,7 @@ const sortedExpenses = [...filteredExpenses].sort((a, b) => {
         {/* Modal for Editing Expense */}
 <Dialog open={editModalOpen} onOpenChange={setEditModalOpen}>
 
-  <DialogContent className="w-[92vw] rounded-3xl border border-zinc-200 bg-white p-6 shadow-2xl sm:max-w-md">
+  <DialogContent className="w-[92vw] rounded-3xl border border-zinc-200 bg-white p-6 shadow-[0_24px_80px_rgba(0,0,0,0.18)] sm:max-w-md">
     <DialogHeader className="border-b border-zinc-100 pb-4">
       <DialogTitle className="text-2xl font-extrabold text-black">{t.expensespage.editExpenseTitle}</DialogTitle>
     </DialogHeader>

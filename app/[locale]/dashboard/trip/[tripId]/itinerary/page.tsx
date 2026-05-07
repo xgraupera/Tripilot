@@ -179,7 +179,7 @@ const deleteDay = async (index: number) => {
       <>
       <SessionProvider>
         <NavBar tripId={tripId} />
-        <main className="p-8 text-center bg-gray-50 pt-20">
+        <main className="bg-zinc-50 p-8 pt-20 text-center">
           <p className="text-lg text-gray-600">Loading trip information...</p>
         </main>
         </SessionProvider>
@@ -190,7 +190,7 @@ const deleteDay = async (index: number) => {
     <>
     <SessionProvider>
       <NavBar tripId={tripId} />
-      <main className="p-8 space-y-10 bg-gray-50 pt-20">
+      <main className="space-y-10 bg-zinc-50 p-8 pt-20">
         <h1 className="text-3xl font-bold mb-4 text-center">🗓️ Trip Itinerary</h1>
         <p className="text-center text-gray-700 text-lg max-w-2xl mx-auto mt-4 mb-8 leading-relaxed">
           Make every day count. Plan your activities, destinations, and personal notes so your trip flows effortlessly.
@@ -269,40 +269,40 @@ const deleteDay = async (index: number) => {
         </div>
       </main>
       <Dialog open={showEditModal} onOpenChange={setShowEditModal}>
-  <DialogContent className="sm:max-w-md rounded-2xl shadow-xl bg-white">
-    <DialogHeader>
-      <DialogTitle>Edit Day</DialogTitle>
+  <DialogContent className="w-[92vw] rounded-3xl border border-zinc-200 bg-white p-6 shadow-[0_24px_80px_rgba(0,0,0,0.18)] sm:max-w-md">
+    <DialogHeader className="border-b border-zinc-100 pb-4">
+      <DialogTitle className="text-2xl font-extrabold text-black">Edit Day</DialogTitle>
     </DialogHeader>
     {editDay && (
       <div className="space-y-3 mt-2">
-        <label className="text-sm">Date</label>
+        <label className="text-sm font-semibold text-zinc-700">Date</label>
         <Input
           type="date"
           value={editDay.date}
           onChange={(e) =>
             setEditDay({ ...editDay, date: e.target.value })
           }
-          className="w-full rounded-xl"
+          className="h-11 w-full rounded-xl border-zinc-300 bg-zinc-50 focus:border-black focus:bg-white"
         />
-        <label className="text-sm">City / Place</label>
+        <label className="text-sm font-semibold text-zinc-700">City / Place</label>
         <Input
           value={editDay.city}
           onChange={(e) =>
             setEditDay({ ...editDay, city: e.target.value })
           }
-          className="w-full rounded-xl"
+          className="h-11 w-full rounded-xl border-zinc-300 bg-zinc-50 focus:border-black focus:bg-white"
         />
-        <label className="text-sm">Activity</label>
+        <label className="text-sm font-semibold text-zinc-700">Activity</label>
         <Input
           value={editDay.activity}
           onChange={(e) =>
             setEditDay({ ...editDay, activity: e.target.value })
           }
-          className="w-full rounded-xl"
+          className="h-11 w-full rounded-xl border-zinc-300 bg-zinc-50 focus:border-black focus:bg-white"
         />
-        <label className="text-sm">Notes</label>
+        <label className="text-sm font-semibold text-zinc-700">Notes</label>
         <textarea
-          className="w-full border rounded-xl p-2 resize-y"
+          className="min-h-28 w-full resize-y rounded-xl border border-zinc-300 bg-zinc-50 p-3 outline-none transition focus:border-black focus:bg-white"
           value={editDay.notes}
           onChange={(e) =>
             setEditDay({ ...editDay, notes: e.target.value })
@@ -319,7 +319,7 @@ const deleteDay = async (index: number) => {
           );
           setShowEditModal(false);
         }}
-        className="w-2/3 bg-[#000000] text-white font-medium hover:bg-[#e5e5e5] hover:text-[#000000] transition rounded-xl py-2"
+        className="h-11 w-full rounded-full bg-black font-semibold text-white transition hover:bg-zinc-800"
       >
         Save Changes
       </Button>

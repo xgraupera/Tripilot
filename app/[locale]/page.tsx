@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Head from "next/head";
 import Image from "next/image";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowRight,
@@ -111,6 +112,7 @@ const cityProfiles: Record<
   CityKey,
   {
     flightZone: "spain" | "europe" | "america" | "asia";
+    travelArea: "spain" | "schengen" | "uk" | "america" | "asia";
     accommodationPerNight: number;
     mealsPerDay: number;
     localTransportPerDay: number;
@@ -123,6 +125,7 @@ const cityProfiles: Record<
 > = {
   madrid: {
     flightZone: "spain",
+    travelArea: "spain",
     accommodationPerNight: 95,
     mealsPerDay: 38,
     localTransportPerDay: 8,
@@ -134,6 +137,7 @@ const cityProfiles: Record<
   },
   barcelona: {
     flightZone: "spain",
+    travelArea: "spain",
     accommodationPerNight: 120,
     mealsPerDay: 42,
     localTransportPerDay: 9,
@@ -145,6 +149,7 @@ const cityProfiles: Record<
   },
   london: {
     flightZone: "europe",
+    travelArea: "uk",
     accommodationPerNight: 170,
     mealsPerDay: 58,
     localTransportPerDay: 16,
@@ -156,6 +161,7 @@ const cityProfiles: Record<
   },
   paris: {
     flightZone: "europe",
+    travelArea: "schengen",
     accommodationPerNight: 155,
     mealsPerDay: 54,
     localTransportPerDay: 13,
@@ -167,6 +173,7 @@ const cityProfiles: Record<
   },
   newYork: {
     flightZone: "america",
+    travelArea: "america",
     accommodationPerNight: 220,
     mealsPerDay: 70,
     localTransportPerDay: 18,
@@ -178,6 +185,7 @@ const cityProfiles: Record<
   },
   tokyo: {
     flightZone: "asia",
+    travelArea: "asia",
     accommodationPerNight: 135,
     mealsPerDay: 46,
     localTransportPerDay: 14,
@@ -189,6 +197,7 @@ const cityProfiles: Record<
   },
   bangkok: {
     flightZone: "asia",
+    travelArea: "asia",
     accommodationPerNight: 70,
     mealsPerDay: 24,
     localTransportPerDay: 8,
@@ -200,6 +209,7 @@ const cityProfiles: Record<
   },
   mexicoCity: {
     flightZone: "america",
+    travelArea: "america",
     accommodationPerNight: 82,
     mealsPerDay: 28,
     localTransportPerDay: 7,
@@ -239,6 +249,50 @@ function getRoomCount(travelers: number) {
 
 function scaleGroupCost(base: number, travelers: number) {
   return Math.round(base * Math.max(0.65, travelers / 2));
+}
+
+function getRouteRequirements(origin: CityKey, destination: CityKey, days: number) {
+  const originProfile = cityProfiles[origin];
+  const destinationProfile = cityProfiles[destination];
+  const europeanOrigin =
+    originProfile.travelArea === "spain" ||
+    originProfile.travelArea === "schengen" ||
+    originProfile.travelArea === "uk";
+  const europeanDestination =
+    destinationProfile.travelArea === "spain" ||
+    destinationProfile.travelArea === "schengen" ||
+    destinationProfile.travelArea === "uk";
+  const domesticOrSchengen =
+    (originProfile.travelArea === "spain" ||
+      originProfile.travelArea === "schengen") &&
+    (destinationProfile.travelArea === "spain" ||
+      destinationProfile.travelArea === "schengen");
+  const regionalEurope = europeanOrigin && europeanDestination;
+
+  if (origin === destination || domesticOrSchengen) {
+    return {
+      insuranceAndDocuments: 0,
+      sim: 0,
+      documentationShare: 0,
+    };
+  }
+
+  if (regionalEurope) {
+    return {
+      insuranceAndDocuments: 0,
+      sim: 0,
+      documentationShare: 0,
+    };
+  }
+
+  const longTripExtra = days >= 10 ? 15 : days >= 5 ? 8 : 0;
+  const base = destinationProfile.travelArea === "asia" ? 60 : 50;
+
+  return {
+    insuranceAndDocuments: base + longTripExtra,
+    sim: 18 + (days >= 10 ? 12 : 0),
+    documentationShare: destinationProfile.travelArea === "asia" ? 0.3 : 0.2,
+  };
 }
 
 function getIntercityTransport(
@@ -282,6 +336,9 @@ function buildSimulationDefaults(
     days
   );
   const activities = scaleGroupCost(profile.activities, travelers);
+  const routeRequirements = getRouteRequirements(origin, destination, days);
+  const insuranceAndDocuments =
+    routeRequirements.insuranceAndDocuments * travelers;
   const daily =
     (profile.mealsPerDay +
       profile.localTransportPerDay +
@@ -293,7 +350,7 @@ function buildSimulationDefaults(
     accommodation +
     transport +
     activities +
-    60 * travelers;
+    insuranceAndDocuments;
   const suggestedBudget = Math.ceil(((fixed + daily) * 1.12) / 100) * 100;
 
   return {
@@ -306,7 +363,7 @@ function buildSimulationDefaults(
     accommodationPerNight: profile.accommodationPerNight,
     transport,
     activities,
-    insurance: 60 * travelers,
+    insurance: insuranceAndDocuments,
     mealsPerDay: profile.mealsPerDay,
     localTransportPerDay: profile.localTransportPerDay,
     extrasPerDay: profile.extrasPerDay,
@@ -330,9 +387,18 @@ function buildPendingSimulation(
   const localTransport =
     simulation.localTransportPerDay * simulation.travelers * simulation.days;
   const extras = simulation.extrasPerDay * simulation.travelers * simulation.days;
-  const health = Math.round(simulation.insurance * 0.65);
-  const documentation = Math.max(0, simulation.insurance - health);
-  const technology = Math.round(simulation.travelers * 25 + extras * 0.25);
+  const routeRequirements = getRouteRequirements(
+    simulation.origin,
+    simulation.destination,
+    simulation.days
+  );
+  const documentation = Math.round(
+    simulation.insurance * routeRequirements.documentationShare
+  );
+  const health = Math.max(0, Math.round(simulation.insurance - documentation));
+  const technology = Math.round(
+    routeRequirements.sim * simulation.travelers
+  );
   const others = Math.max(0, Math.round(extras * 0.75 + result.buffer));
   const destinationProfile = cityProfiles[simulation.destination];
 
@@ -551,28 +617,58 @@ export default function HomePage() {
         <meta name="description" content={t.description} />
       </Head>
 
-      <main className="-mt-[env(safe-area-inset-top)] min-h-screen bg-black pt-[env(safe-area-inset-top)] text-black">
+      <main className="tripilot-landing -mt-[env(safe-area-inset-top)] min-h-screen bg-black pt-[env(safe-area-inset-top)] text-black">
         <section className="border-b border-black bg-black text-white">
-          <div className="mx-auto grid min-h-[86vh] max-w-7xl items-center gap-12 px-6 py-10 md:grid-cols-[0.9fr_1.1fr] md:px-10 lg:px-12">
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-6 py-5 md:px-10 lg:px-12">
+            <div className="flex items-center gap-3 py-3">
+              <Image
+                src="/icon.png"
+                alt=""
+                width={34}
+                height={34}
+                priority
+              />
+              <span className="text-xl font-extrabold tracking-wide md:text-2xl">
+                Tripilot
+              </span>
+            </div>
+
+            <nav className="hidden items-center gap-2 text-sm font-semibold text-zinc-300 md:flex">
+              <Link
+                href={withLocale("/about")}
+                className="rounded-full px-4 py-2 transition hover:bg-white/10 hover:text-white"
+              >
+                {t.aboutUs}
+              </Link>
+              <Link
+                href={withLocale("/contact")}
+                className="rounded-full px-4 py-2 transition hover:bg-white/10 hover:text-white"
+              >
+                {t.contact}
+              </Link>
+              <Link
+                href={`/${locale === "es" ? "en" : "es"}`}
+                className="rounded-full border border-white/15 px-4 py-2 transition hover:bg-white/10 hover:text-white"
+              >
+                {locale === "es" ? "EN" : "ES"}
+              </Link>
+              <Link
+                href={withLocale("/login")}
+                className="rounded-full bg-white px-4 py-2 text-black transition hover:bg-zinc-200"
+              >
+                {t.auth.loginButton}
+              </Link>
+            </nav>
+          </div>
+
+          <div className="mx-auto grid min-h-[78vh] max-w-7xl items-center gap-12 px-6 pb-14 pt-2 md:grid-cols-[0.9fr_1.1fr] md:px-10 lg:px-12">
             <div className="space-y-8">
-              <div className="flex items-center gap-3">
-                <Image
-                  src="/icon.png"
-                  alt="Tripilot logo"
-                  width={44}
-                  height={44}
-                  
-                  priority
-                />
-                <span className="text-3xl font-semibold tracking-wide">
-                  Tripilot
-                </span>
+              <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-2 text-sm font-semibold text-zinc-200">
+                <Bot className="h-4 w-4" />
+                {copy.hero.eyebrow}
               </div>
 
               <div className="space-y-5">
-                <p className="text-sm font-semibold uppercase tracking-[0.26em] text-zinc-300">
-                  {copy.hero.eyebrow}
-                </p>
                 <h1 className="max-w-3xl text-5xl font-extrabold leading-[0.95] tracking-tight md:text-7xl">
                   {copy.hero.title}
                 </h1>
@@ -584,14 +680,14 @@ export default function HomePage() {
               <div className="flex flex-col gap-3 sm:flex-row">
                 <button
                   onClick={() => setExpanded(true)}
-                  className="inline-flex h-12 items-center justify-center gap-2 rounded-md bg-white px-6 text-sm font-semibold text-black transition hover:bg-zinc-200"
+                  className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-white px-6 text-sm font-semibold text-black transition hover:bg-zinc-200"
                 >
                   <Calculator className="h-4 w-4" />
                   {copy.hero.simulateCta}
                 </button>
                 <button
                   onClick={() => router.push(withLocale("/login"))}
-                  className="inline-flex h-12 items-center justify-center gap-2 rounded-md border border-white px-6 text-sm font-semibold text-white transition hover:bg-white hover:text-black"
+                  className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-white px-6 text-sm font-semibold text-white transition hover:bg-white hover:text-black"
                 >
                   {copy.hero.createCta}
                   <ArrowRight className="h-4 w-4" />
@@ -636,13 +732,50 @@ export default function HomePage() {
             ].map((item) => (
               <article
                 key={item.title}
-                className="rounded-lg border border-zinc-200 bg-white p-7"
+                className="rounded-2xl border border-zinc-200 bg-white p-7"
               >
                 <item.icon className="mb-7 h-6 w-6 text-black" />
                 <h2 className="mb-3 text-xl font-bold">{item.title}</h2>
                 <p className="leading-7 text-zinc-600">{item.text}</p>
               </article>
             ))}
+          </div>
+        </section>
+
+        <section className="bg-black px-6 py-16 text-white md:px-10">
+          <div className="mx-auto grid max-w-7xl gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:items-center">
+            <div>
+              <p className="mb-3 text-sm font-semibold uppercase tracking-[0.22em] text-zinc-400">
+                {copy.pricing.eyebrow}
+              </p>
+              <h2 className="text-3xl font-extrabold tracking-tight md:text-5xl">
+                {copy.pricing.title}
+              </h2>
+              <p className="mt-5 max-w-xl text-base leading-8 text-zinc-300">
+                {copy.pricing.description}
+              </p>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-3">
+              <PricingCard
+                title={copy.pricing.free.title}
+                price={copy.pricing.free.price}
+                items={copy.pricing.free.items}
+              />
+              <PricingCard
+                title={copy.pricing.trip.title}
+                price={copy.pricing.trip.price}
+                items={copy.pricing.trip.items}
+              />
+              <PricingCard
+                featured
+                title={copy.pricing.premium.title}
+                price={copy.pricing.premium.price}
+                items={copy.pricing.premium.items}
+                cta={copy.pricing.cta}
+                href={withLocale("/login")}
+              />
+            </div>
           </div>
         </section>
 
@@ -749,7 +882,7 @@ function TripSimulator({
   ].filter((item) => item.value > 0);
 
   return (
-    <aside className="rounded-lg border border-zinc-700 bg-white p-4 text-black shadow-2xl md:p-6">
+    <aside className="rounded-3xl border border-zinc-700 bg-white p-4 text-black shadow-2xl md:p-6">
       <div className="mb-5 flex items-center justify-between gap-4">
         <div>
           <p className="text-sm font-semibold uppercase tracking-[0.2em] text-zinc-500">
@@ -849,7 +982,7 @@ function TripSimulator({
             ))}
           </div>
 
-          <div className="rounded-md border border-zinc-200 bg-zinc-50 p-4">
+          <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-4">
             <div className="mb-3 flex items-center gap-2 font-bold">
               <Route className="h-4 w-4" />
               {copy.simulator.formulaTitle}
@@ -886,13 +1019,69 @@ function TripSimulator({
           </button>
 
           {saveMessage && (
-            <p className="rounded-md bg-zinc-100 px-3 py-2 text-center text-sm font-medium text-zinc-700">
+            <p className="rounded-2xl bg-zinc-100 px-3 py-2 text-center text-sm font-medium text-zinc-700">
               {saveMessage}
             </p>
           )}
         </div>
       )}
     </aside>
+  );
+}
+
+function PricingCard({
+  title,
+  price,
+  items,
+  featured = false,
+  cta,
+  href,
+}: {
+  title: string;
+  price: string;
+  items: string[];
+  featured?: boolean;
+  cta?: string;
+  href?: string;
+}) {
+  return (
+    <article
+      className={`rounded-3xl border p-5 ${
+        featured
+          ? "border-white bg-white text-black"
+          : "border-white/10 bg-white/5 text-white"
+      }`}
+    >
+      <h3 className="text-lg font-extrabold">{title}</h3>
+      <p
+        className={`mt-3 text-2xl font-extrabold ${
+          featured ? "text-black" : "text-white"
+        }`}
+      >
+        {price}
+      </p>
+      <ul className="mt-5 space-y-3">
+        {items.map((item) => (
+          <li
+            key={item}
+            className={`flex gap-3 text-sm leading-6 ${
+              featured ? "text-zinc-700" : "text-zinc-300"
+            }`}
+          >
+            <CircleCheck className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{item}</span>
+          </li>
+        ))}
+      </ul>
+      {cta && href && (
+        <Link
+          href={href}
+          className="mt-6 inline-flex h-11 w-full items-center justify-center rounded-full bg-black px-4 text-sm font-semibold text-white transition hover:bg-zinc-800"
+        >
+          {cta}
+        </Link>
+      )}
+    </article>
   );
 }
 
@@ -989,7 +1178,7 @@ function SelectField({
       <select
         value={value}
         onChange={(event) => onChange(event.target.value as CityKey)}
-        className="h-11 w-full rounded-md border border-zinc-300 bg-white px-3 text-sm outline-none transition focus:border-black"
+        className="h-11 w-full rounded-2xl border border-zinc-300 bg-white px-3 text-sm outline-none transition focus:border-black"
       >
         {cityKeys.map((city) => (
           <option key={city} value={city}>
@@ -1027,7 +1216,7 @@ function NumberField({
           min={0}
           value={value}
           onChange={(event) => onChange(field, Number(event.target.value))}
-          className="h-11 w-full rounded-md border border-zinc-300 px-3 pr-12 text-sm outline-none transition focus:border-black"
+          className="h-11 w-full rounded-2xl border border-zinc-300 px-3 pr-12 text-sm outline-none transition focus:border-black"
         />
         {suffix && (
           <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-zinc-400">
@@ -1041,7 +1230,7 @@ function NumberField({
 
 function Metric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-md border border-zinc-200 p-3">
+    <div className="rounded-2xl border border-zinc-200 p-3">
       <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
         {label}
       </p>

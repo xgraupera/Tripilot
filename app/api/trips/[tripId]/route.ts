@@ -67,6 +67,7 @@ export async function GET(
         description: true,
         cities: true,
         hasCompletedBudgetSetup: true,
+        hasPaidForecast: true,
       },
     });
 
@@ -92,6 +93,7 @@ export async function GET(
       description: trip.description || "",
       cities: Array.isArray(trip.cities) ? trip.cities : [],
       hasCompletedBudgetSetup: trip.hasCompletedBudgetSetup,
+      hasPaidForecast: trip.hasPaidForecast,
     });
   } catch (error) {
     console.error("GET /api/trips/[tripId] error:", error);

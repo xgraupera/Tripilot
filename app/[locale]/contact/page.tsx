@@ -1,79 +1,113 @@
 "use client";
 
-import NavBar from "@/components/NavBar";
-import { SessionProvider } from "next-auth/react";
+import type { FormEvent, ReactNode } from "react";
+import { useParams } from "next/navigation";
+import { Mail, MessageCircle } from "lucide-react";
+import PublicPageFrame from "@/components/PublicPageFrame";
+import { showToast } from "@/components/ui/feedback";
 import en from "@/i18n/en.json";
 import es from "@/i18n/es.json";
-import { useParams } from "next/navigation";
-import { showToast } from "@/components/ui/feedback";
-
-const handleSubmit = async (e: React.FormEvent) => {
-  e.preventDefault();
-  const form = e.target as HTMLFormElement;
-  const formData = new FormData(form);
-
-  const res = await fetch("/api/contact", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      name: formData.get("name"),
-      email: formData.get("email"),
-      message: formData.get("message"),
-    }),
-  });
-
-  const data = await res.json();
-  showToast({
-    title: data.message || data.error,
-    variant: res.ok ? "success" : "error",
-  });
-  form.reset();
-};
-
-
-
 
 export default function ContactPage() {
-
   const params = useParams();
-const locale = params?.locale || "en";
-const t = locale === "es" ? es : en;
+  const locale = params?.locale === "es" ? "es" : "en";
+  const t = locale === "es" ? es : en;
+
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const formData = new FormData(form);
+
+    const res = await fetch("/api/contact", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: formData.get("name"),
+        email: formData.get("email"),
+        message: formData.get("message"),
+      }),
+    });
+
+    const data = await res.json().catch(() => ({}));
+    showToast({
+      title: data.message || data.error || t.contactpage.send,
+      variant: res.ok ? "success" : "error",
+    });
+
+    if (res.ok) form.reset();
+  }
 
   return (
-    <>
-      <SessionProvider>
-      <NavBar />
-      <main className="p-8 bg-gray-50 text-center space-y-8 pt-20">
-        <h1 className="text-4xl font-bold">{t.contactpage.title}</h1>
-
-        <p className="text-gray-700 max-w-2xl mx-auto leading-relaxed">
-          {t.contactpage.intro}
-        </p>
-
-<form onSubmit={handleSubmit} className="max-w-lg mx-auto bg-white p-6 rounded-2xl shadow-md space-y-4 text-left">
-  <label>{t.contactpage.name}</label>
-  <input name="name" className="w-full border  border-gray-200 p-2 rounded-lg" required placeholder={t.contactpage.namePlaceholder}/>
-
-  <label >{t.contactpage.email}</label>
-  <input name="email" type="email" className="w-full border border-gray-200  p-2 rounded-lg" required placeholder={t.contactpage.emailPlaceholder}   />
-
-  <label >{t.contactpage.message}</label>
-  <textarea name="message" className="w-full border border-gray-200  p-2 rounded-lg h-32" required placeholder={t.contactpage.messagePlaceholder}/>
-
-  <button className="w-full bg-[#000000] text-white py-2 rounded-lg hover:bg-[#e5e5e5] transition">
-    {t.contactpage.send}
-  </button>
-</form>
-        
-
-        <p className="text-sm text-gray-500">
-          {t.contactpage.direct}{" "}
-          <a href="mailto:tripilotapp@gmail.com" className="text-[#000000] font-medium underline">
+    <PublicPageFrame
+      eyebrow={t.contact}
+      title={t.contactpage.title}
+      intro={t.contactpage.intro}
+      aside={
+        <div>
+          <div className="grid h-11 w-11 place-items-center rounded-2xl bg-white text-black">
+            <Mail className="h-5 w-5" />
+          </div>
+          <h2 className="mt-6 text-2xl font-extrabold">
+            {t.contactpage.direct}
+          </h2>
+          <a
+            href="mailto:tripilotapp@gmail.com"
+            className="mt-4 block break-all text-sm font-semibold text-white underline decoration-zinc-500 underline-offset-4"
+          >
             tripilotapp@gmail.com
           </a>
-        </p>
-      </main>
-        </SessionProvider>
-    </>
+        </div>
+      }
+    >
+      <form onSubmit={handleSubmit} className="grid gap-4">
+        <Field label={t.contactpage.name}>
+          <input
+            name="name"
+            required
+            placeholder={t.contactpage.namePlaceholder}
+            className="h-12 w-full rounded-2xl border border-zinc-300 bg-zinc-50 px-4 text-sm outline-none transition focus:border-black focus:bg-white"
+          />
+        </Field>
+
+        <Field label={t.contactpage.email}>
+          <input
+            name="email"
+            type="email"
+            required
+            placeholder={t.contactpage.emailPlaceholder}
+            className="h-12 w-full rounded-2xl border border-zinc-300 bg-zinc-50 px-4 text-sm outline-none transition focus:border-black focus:bg-white"
+          />
+        </Field>
+
+        <Field label={t.contactpage.message}>
+          <textarea
+            name="message"
+            required
+            placeholder={t.contactpage.messagePlaceholder}
+            className="min-h-36 w-full resize-y rounded-2xl border border-zinc-300 bg-zinc-50 px-4 py-3 text-sm outline-none transition focus:border-black focus:bg-white"
+          />
+        </Field>
+
+        <button className="mt-2 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-black px-5 text-sm font-semibold text-white transition hover:bg-zinc-800">
+          <MessageCircle className="h-4 w-4" />
+          {t.contactpage.send}
+        </button>
+      </form>
+    </PublicPageFrame>
+  );
+}
+
+function Field({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <label className="grid gap-2 text-sm font-semibold text-zinc-700">
+      {label}
+      {children}
+    </label>
   );
 }

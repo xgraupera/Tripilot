@@ -178,7 +178,7 @@ setBudgetCategories(cats);
     <>
     <SessionProvider>
       <NavBar tripId={tripId} />
-      <main className="p-8 space-y-10 bg-gray-50 pt-20">
+      <main className="space-y-10 bg-zinc-50 p-8 pt-20">
         <h1 className="text-3xl font-bold text-center">ðŸ§¾ Travel Checklist</h1>
         <p className="text-center text-gray-700 text-lg max-w-2xl mx-auto mt-4 mb-8 leading-relaxed">
            Donâ€™t leave anything behind. Create your packing list, check off whatâ€™s ready, and travel knowing you have everything you need.
@@ -320,14 +320,14 @@ setBudgetCategories(cats);
 
       {/* ðŸ”µ Modal Editar Item */}
       <Dialog open={showEditModal} onOpenChange={setShowEditModal}>
-        <DialogContent className="sm:max-w-md rounded-2xl shadow-xl bg-white">
-          <DialogHeader>
-            <DialogTitle>Edit Item</DialogTitle>
+        <DialogContent className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-[0_24px_80px_rgba(0,0,0,0.18)] sm:max-w-md">
+          <DialogHeader className="border-b border-zinc-100 pb-4">
+            <DialogTitle className="text-2xl font-extrabold text-black">Edit Item</DialogTitle>
           </DialogHeader>
           {editItem && (
             <div className="space-y-3 mt-2">
               <select
-                className="w-full border rounded-xl p-2 bg-gray-50 focus:ring-2 focus:ring-[#e5e5e5]"
+                className="h-11 w-full rounded-xl border border-zinc-300 bg-zinc-50 px-3 outline-none transition focus:border-black focus:bg-white"
                 value={editItem.category}
                 onChange={(e) =>
                   setEditItem({ ...editItem, category: e.target.value })
@@ -342,7 +342,7 @@ setBudgetCategories(cats);
               <label className="text-sm">Task</label>
               <Input
                 placeholder="Task"
-                className="rounded-xl"
+                className="h-11 rounded-xl border-zinc-300 bg-zinc-50 focus:border-black focus:bg-white"
                 value={editItem.task}
                 onChange={(e) =>
                   setEditItem({ ...editItem, task: e.target.value })
@@ -350,7 +350,7 @@ setBudgetCategories(cats);
               />
               <label className="text-sm">Notes</label>
               <textarea
-                className="w-full border rounded-xl p-2 resize-y"
+                className="min-h-28 w-full resize-y rounded-xl border border-zinc-300 bg-zinc-50 p-3 outline-none transition focus:border-black focus:bg-white"
                 placeholder="Notes"
                 value={editItem.notes}
                 onChange={(e) =>
@@ -362,7 +362,7 @@ setBudgetCategories(cats);
           <DialogFooter className="mt-5 flex justify-center">
             <Button
               onClick={handleEditSave}
-        className="w-2/3 bg-[#000000] text-white font-medium hover:bg-[#e5e5e5] hover:text-[#000000] transition rounded-xl py-2"
+        className="w-full rounded-full bg-black py-2.5 font-medium text-white transition hover:bg-zinc-800"
             >
               Save Changes
             </Button>
@@ -371,13 +371,13 @@ setBudgetCategories(cats);
       </Dialog>
       {/* ðŸ”µ Modal AÃ±adir Nuevo Item */}
 <Dialog open={showAddModal} onOpenChange={setShowAddModal}>
-  <DialogContent className="sm:max-w-md rounded-2xl shadow-xl bg-white">
-    <DialogHeader>
-      <DialogTitle>Add New Item</DialogTitle>
+  <DialogContent className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-[0_24px_80px_rgba(0,0,0,0.18)] sm:max-w-md">
+    <DialogHeader className="border-b border-zinc-100 pb-4">
+      <DialogTitle className="text-2xl font-extrabold text-black">Add New Item</DialogTitle>
     </DialogHeader>
     <div className="space-y-3 mt-2">
       <select
-        className="w-full border rounded-xl p-2 bg-gray-50 focus:ring-2 focus:ring-[#e5e5e5]"
+        className="h-11 w-full rounded-xl border border-zinc-300 bg-zinc-50 px-3 outline-none transition focus:border-black focus:bg-white"
         value={newItem.category}
         onChange={(e) =>
           setNewItem({ ...newItem, category: e.target.value })
@@ -392,13 +392,13 @@ setBudgetCategories(cats);
 <label className="text-sm">Task</label>
       <Input
         placeholder="Task"
-        className="rounded-xl"
+        className="h-11 rounded-xl border-zinc-300 bg-zinc-50 focus:border-black focus:bg-white"
         value={newItem.task}
         onChange={(e) => setNewItem({ ...newItem, task: e.target.value })}
       />
       <label className="text-sm">Notes</label>
       <textarea
-        className="w-full border rounded-xl p-2 resize-y"
+        className="min-h-28 w-full resize-y rounded-xl border border-zinc-300 bg-zinc-50 p-3 outline-none transition focus:border-black focus:bg-white"
         placeholder="Notes"
         value={newItem.notes}
         onChange={(e) => setNewItem({ ...newItem, notes: e.target.value })}
@@ -421,7 +421,7 @@ setBudgetCategories(cats);
           });
           setShowAddModal(false);
         }}
-        className="w-2/3 bg-[#000000] text-white font-medium hover:bg-[#e5e5e5] hover:text-[#000000] transition rounded-xl py-2"
+        className="w-full rounded-full bg-black py-2.5 font-medium text-white transition hover:bg-zinc-800"
       >
         Add
       </Button>

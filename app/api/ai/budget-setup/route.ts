@@ -3,25 +3,24 @@ export const runtime = "nodejs";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+import { logAiUsage } from "@/lib/aiUsage";
+import { captureAppError } from "@/lib/errorTracking";
+import { rateLimit } from "@/lib/rateLimit";
 
 const MODEL = process.env.OPENAI_BUDGET_MODEL || "gpt-5-mini";
 const AI_TIMEOUT_MS = 40_000;
 const CACHE_TTL_MS = 30 * 60 * 1000;
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 const RATE_LIMIT_MAX_CALLS = 8;
-const BUDGET_SETUP_VERSION = 7;
+const BUDGET_SETUP_VERSION = 11;
 
 const globalForAi = globalThis as unknown as {
   tripilotBudgetSetupCache?: Map<string, { expiresAt: number; value: BudgetSetupResponse }>;
-  tripilotBudgetSetupRate?: Map<string, number[]>;
 };
 
 const setupCache =
   globalForAi.tripilotBudgetSetupCache ??
   (globalForAi.tripilotBudgetSetupCache = new Map());
-const setupRate =
-  globalForAi.tripilotBudgetSetupRate ??
-  (globalForAi.tripilotBudgetSetupRate = new Map());
 
 const CANONICAL_CATEGORIES = [
   "Flights",
@@ -61,6 +60,12 @@ type RouteContextSuggestion = {
   note: string;
 };
 
+type DestinationQuality = {
+  isPlausibleDestination: boolean;
+  confidence: number;
+  note: string;
+};
+
 type BudgetSetupResponse = {
   source: "ai" | "fallback";
   fit: "fits" | "tight" | "unrealistic";
@@ -69,8 +74,10 @@ type BudgetSetupResponse = {
   budgetGap: number;
   targetBudget: number;
   routeContext: RouteContextSuggestion;
+  destinationQuality: DestinationQuality;
   categories: BudgetSuggestion[];
   warnings: string[];
+  errorCode?: "invalid_destination";
 };
 
 type BudgetSetupInput = {
@@ -83,6 +90,7 @@ type BudgetSetupInput = {
   currency?: string;
   travelStyle?: string;
   comfortLevel?: string;
+  hasDestinationCoordinates?: boolean;
 };
 
 function asNumber(value: unknown, fallback = 0) {
@@ -99,8 +107,126 @@ function getOpenAIKey() {
   );
 }
 
+function normalizePlaceText(value = "") {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
+const EUROPE_SIGNALS = [
+  "europe",
+  "europa",
+  "schengen",
+  "spain",
+  "espana",
+  "madrid",
+  "barcelona",
+  "italy",
+  "italia",
+  "rome",
+  "roma",
+  "france",
+  "francia",
+  "paris",
+  "germany",
+  "alemania",
+  "deutschland",
+  "berlin",
+  "munich",
+  "munchen",
+  "muenchen",
+  "nuremberg",
+  "nurnberg",
+  "bavaria",
+  "bayern",
+  "austria",
+  "vienna",
+  "viena",
+  "portugal",
+  "lisbon",
+  "lisboa",
+  "porto",
+  "netherlands",
+  "paises bajos",
+  "amsterdam",
+  "belgium",
+  "belgica",
+  "brussels",
+  "bruselas",
+  "ireland",
+  "irlanda",
+  "dublin",
+  "czech",
+  "czechia",
+  "chequia",
+  "prague",
+  "praga",
+  "poland",
+  "polonia",
+  "switzerland",
+  "suiza",
+  "denmark",
+  "dinamarca",
+  "sweden",
+  "suecia",
+  "norway",
+  "noruega",
+  "greece",
+  "grecia",
+  "croatia",
+  "croacia",
+  "hungary",
+  "hungria",
+  "slovakia",
+  "slovaquia",
+  "slovenia",
+  "romania",
+  "bulgaria",
+  "estonia",
+  "latvia",
+  "letonia",
+  "lithuania",
+  "lituania",
+  "luxembourg",
+  "luxemburgo",
+  "malta",
+  "cyprus",
+  "chipre",
+  "iceland",
+  "islandia",
+  "united kingdom",
+  "reino unido",
+  "england",
+  "inglaterra",
+  "uk",
+  "london",
+  "londres",
+];
+
+const ASIA_SIGNALS = [
+  "asia",
+  "tokyo",
+  "tokio",
+  "japan",
+  "japon",
+  "osaka",
+  "kyoto",
+  "bangkok",
+  "thailand",
+  "tailandia",
+  "phuket",
+  "chiang mai",
+  "singapore",
+  "singapur",
+];
+
 function detectZone(value = "") {
-  const normalized = value.toLowerCase();
+  const normalized = normalizePlaceText(value);
+  if (EUROPE_SIGNALS.some((signal) => normalized.includes(signal))) {
+    return "europe";
+  }
+
   if (
     normalized.includes("spain") ||
     normalized.includes("espana") ||
@@ -141,6 +267,10 @@ function detectZone(value = "") {
     return "europe";
   }
 
+  if (ASIA_SIGNALS.some((signal) => normalized.includes(signal))) {
+    return "asia";
+  }
+
   if (
     normalized.includes("tokyo") ||
     normalized.includes("japan") ||
@@ -166,18 +296,18 @@ function detectZone(value = "") {
 }
 
 function isSameCountry(origin = "", destination = "") {
-  const source = origin.toLowerCase();
-  const target = destination.toLowerCase();
+  const source = normalizePlaceText(origin);
+  const target = normalizePlaceText(destination);
   const countrySignals = [
     ["spain", "espana"],
     ["italy", "italia"],
     ["france", "francia"],
+    ["germany", "alemania", "deutschland"],
     ["united kingdom", "reino unido", "england", "inglaterra", "uk"],
     ["ireland", "irlanda"],
     ["austria"],
-    ["czech", "chequia"],
+    ["czech", "czechia", "chequia"],
     ["portugal"],
-    ["germany", "alemania"],
     ["netherlands", "paises bajos"],
     ["united states", "usa"],
     ["japan", "japon"],
@@ -234,8 +364,63 @@ function buildLocalRouteContext(input: BudgetSetupInput): RouteContextSuggestion
     requiresHealthBudget: !sameEconomicArea,
     note:
       input.locale === "es"
-        ? "Clasificacion local usada solo como respaldo si la IA no responde."
-        : "Local classification used only as fallback if AI does not respond.",
+        ? sameEconomicArea
+          ? "Ruta en una zona practica de libre circulacion o bajo coste documental: no se presupuestan visados, seguro medico ni SIM salvo necesidad explicita."
+          : "Ruta fuera de una zona practica compartida: la IA debe decidir si hay visado/ETA de pago, seguro medico o SIM segun origen, destino y duracion."
+        : sameEconomicArea
+          ? "Route in a practical free-movement or low-document-cost area: do not budget visas, medical insurance, or SIM unless explicitly needed."
+          : "Route outside a shared practical travel area: AI must decide whether paid visa/ETA, medical insurance, or SIM are needed based on origin, destination, and duration.",
+  };
+}
+
+function buildTravelRequirementHint(
+  input: BudgetSetupInput,
+  routeContext: RouteContextSuggestion
+) {
+  const shortTrip = input.durationDays <= 3;
+  const sameArea = routeContext.sameEconomicArea;
+
+  return {
+    origin: input.origin || "",
+    destination: input.destination || "",
+    durationDays: input.durationDays,
+    travelers: input.travelers,
+    samePracticalTravelArea: sameArea,
+    shortTrip,
+    documentationRule: sameArea
+      ? "Budget 0 for Documentation. No paid visa/ETA/documentation is expected for a short trip inside the same practical free-travel area."
+      : "AI must infer paid visa/ETA/document fees from origin and destination. Do not add Documentation just because the trip is international; include it only if a paid travel authorization, visa, permit, or passport-related fee is likely.",
+    healthRule: sameArea
+      ? "Budget 0 for Health. Do not add medical insurance for a short same-area trip unless the user asks for it."
+      : "AI must infer whether travel insurance, vaccines, or medical prep are relevant. Do not add Health by default for every trip.",
+    simRule: sameArea
+      ? "Budget 0 for Technology/SIM when roaming is normally covered in the same practical travel area."
+      : "AI must infer whether roaming/SIM is useful from origin and destination. Do not add SIM by default if roaming is likely included or the trip is very short.",
+    uncertaintyRule:
+      "If nationality/passport is unknown, use origin as a weak proxy. When uncertain, prefer 0 EUR for visa/health/SIM and add a warning rather than inflating the budget.",
+  };
+}
+
+function buildLocalDestinationQuality(input: BudgetSetupInput): DestinationQuality {
+  const destination = input.destination?.trim() || "";
+  const hasEnoughText = destination.replace(/[^\p{L}\s'-]/gu, "").trim().length >= 3;
+  const looksLikePlaceholder =
+    /^(test|testing|prueba|asdf|qwerty|xxx|hola|hello|destino|destination)$/i.test(
+      destination
+    );
+
+  return {
+    isPlausibleDestination: hasEnoughText && !looksLikePlaceholder,
+    confidence:
+      input.hasDestinationCoordinates && hasEnoughText && !looksLikePlaceholder
+        ? 0.82
+        : hasEnoughText && !looksLikePlaceholder
+          ? 0.55
+          : 0.15,
+    note:
+      input.locale === "es"
+        ? "Validacion local de respaldo; la IA hace la validacion principal."
+        : "Local fallback validation; AI performs the main validation.",
   };
 }
 
@@ -245,6 +430,7 @@ function enforceRouteCategoryRules(
   routeContext: RouteContextSuggestion = buildLocalRouteContext(input)
 ) {
   const next = { ...estimates };
+  const travelers = Math.max(1, input.travelers);
 
   if (!routeContext.requiresHealthBudget) {
     next.Health = 0;
@@ -259,29 +445,101 @@ function enforceRouteCategoryRules(
   }
 
   if (routeContext.relation === "domestic") {
-    next.Flights = Math.min(next.Flights, 90 * Math.max(1, input.travelers));
+    next.Flights = Math.min(next.Flights, 90 * travelers);
+  }
+
+  const isLongHaul =
+    routeContext.relation === "long_haul" ||
+    (!routeContext.sameEconomicArea &&
+      routeContext.originRegion !== "unknown" &&
+      routeContext.destinationRegion !== "unknown" &&
+      routeContext.originRegion !== routeContext.destinationRegion);
+
+  if (isLongHaul) {
+    const localEstimate = buildCategoryEstimate(input);
+    const minimumRoundTripFlights = Math.max(
+      Math.round(localEstimate.Flights * 0.9),
+      getLongHaulFlightFloor(input, routeContext)
+    );
+    next.Flights = Math.max(next.Flights || 0, minimumRoundTripFlights);
+
+    if (input.durationDays <= 3) {
+      next["Internal Transport"] = 0;
+    }
   }
 
   return next;
 }
 
+function getLongHaulFlightFloor(
+  input: BudgetSetupInput,
+  routeContext: RouteContextSuggestion
+) {
+  const destination = normalizePlaceText(input.destination || "");
+  const travelers = Math.max(1, input.travelers);
+  const isAsia =
+    routeContext.destinationRegion === "asia" ||
+    ASIA_SIGNALS.some((signal) => destination.includes(signal));
+  const isJapan =
+    destination.includes("japan") ||
+    destination.includes("japon") ||
+    destination.includes("tokyo") ||
+    destination.includes("tokio") ||
+    destination.includes("osaka") ||
+    destination.includes("kyoto");
+
+  const perTraveler = isJapan ? 680 : isAsia ? 600 : 520;
+  return perTraveler * travelers;
+}
+
+function getMinimumRecommendedBudget(
+  estimates: Record<CanonicalCategory, number>,
+  routeContext: RouteContextSuggestion
+) {
+  const subtotal = Object.values(estimates).reduce((sum, value) => sum + value, 0);
+  if (subtotal <= 0) return 0;
+
+  const isLongHaul =
+    routeContext.relation === "long_haul" ||
+    (!routeContext.sameEconomicArea &&
+      routeContext.originRegion !== "unknown" &&
+      routeContext.destinationRegion !== "unknown" &&
+      routeContext.originRegion !== routeContext.destinationRegion);
+
+  return Math.ceil((subtotal * (isLongHaul ? 1.08 : 1.03)) / 50) * 50;
+}
+
 function getDestinationProfile(destination = "") {
-  const value = destination.toLowerCase();
+  const value = normalizePlaceText(destination);
   const premium =
     value.includes("tokyo") ||
+    value.includes("tokio") ||
+    value.includes("japan") ||
+    value.includes("japon") ||
+    value.includes("osaka") ||
+    value.includes("kyoto") ||
     value.includes("new york") ||
     value.includes("london") ||
     value.includes("paris") ||
-    value.includes("singapore");
+    value.includes("singapore") ||
+    value.includes("singapur");
   const longHaul =
     premium ||
     value.includes("bangkok") ||
+    value.includes("thailand") ||
+    value.includes("tailandia") ||
+    value.includes("phuket") ||
+    value.includes("chiang mai") ||
     value.includes("mexico") ||
     value.includes("japan") ||
+    value.includes("japon") ||
     value.includes("asia") ||
     value.includes("america");
   const budget =
     value.includes("bangkok") ||
+    value.includes("thailand") ||
+    value.includes("tailandia") ||
+    value.includes("phuket") ||
     value.includes("mexico") ||
     value.includes("porto") ||
     value.includes("lisbon");
@@ -429,7 +687,7 @@ function lowBudgetWarning(input: BudgetSetupInput, recommendedBudget: number) {
     return `El presupuesto objetivo parece bajo para ${input.travelers} viajero(s) y ${input.durationDays} dia(s). Tripilot estima un minimo mas realista cerca de ${recommendedBudget} ${input.currency || "EUR"}; faltarian unos ${gap} ${input.currency || "EUR"}. Hemos repartido el presupuesto disponible priorizando costes inevitables.`;
   }
 
-  return `The target budget looks low for ${input.travelers} traveler(s) and ${input.durationDays} day(s). Tripilot estimates a more realistic minimum near ${recommendedBudget} ${input.currency || "EUR"}; you are about ${gap} ${input.currency || "EUR"} short. We split the available budget while prioritizing unavoidable costs.`;
+  return `The target budget looks low for ${input.travelers} traveler(s) and ${input.durationDays} day(s). Tripilot estimates a more realistic minimum near ${recommendedBudget} ${input.currency || "EUR"}; you are about ${gap} ${input.currency || "EUR"} short. We assign the available budget while prioritizing unavoidable costs.`;
 }
 
 function buildFallbackBudget(input: BudgetSetupInput): BudgetSetupResponse {
@@ -437,6 +695,7 @@ function buildFallbackBudget(input: BudgetSetupInput): BudgetSetupResponse {
   const estimates = buildCategoryEstimate(input);
   const route = getRouteContext(input);
   const routeContext = buildLocalRouteContext(input);
+  const destinationQuality = buildLocalDestinationQuality(input);
   const safetyMultiplier = route.intraEurope && input.durationDays <= 3 ? 1.04 : 1.08;
   const recommendedBudget = Math.ceil(
     (Object.values(estimates).reduce((sum, value) => sum + value, 0) *
@@ -475,8 +734,34 @@ function buildFallbackBudget(input: BudgetSetupInput): BudgetSetupResponse {
     budgetGap: Math.max(0, Math.round(recommendedBudget - input.totalBudget)),
     targetBudget: input.totalBudget,
     routeContext,
+    destinationQuality,
     categories,
     warnings: warning ? [warning] : [],
+  };
+}
+
+function buildInvalidDestinationResponse(
+  input: BudgetSetupInput,
+  routeContext = buildLocalRouteContext(input),
+  destinationQuality = buildLocalDestinationQuality(input)
+): BudgetSetupResponse {
+  const warning =
+    input.locale === "es"
+      ? "No parece un destino real o suficientemente concreto. Elige una ciudad, pais o destino de las sugerencias antes de generar el presupuesto."
+      : "This does not look like a real or specific enough destination. Choose a city, country, or suggested destination before generating the budget.";
+
+  return {
+    source: "fallback",
+    fit: "unrealistic",
+    summary: warning,
+    recommendedBudget: 0,
+    budgetGap: 0,
+    targetBudget: input.totalBudget,
+    routeContext,
+    destinationQuality,
+    categories: [],
+    warnings: [warning],
+    errorCode: "invalid_destination",
   };
 }
 
@@ -491,6 +776,7 @@ function cacheKey(userId: number | string, input: BudgetSetupInput) {
     locale: input.locale || "en",
     travelers: input.travelers,
     durationDays: input.durationDays,
+    hasDestinationCoordinates: Boolean(input.hasDestinationCoordinates),
     travelStyle: input.travelStyle || "balanced",
     comfortLevel: input.comfortLevel || "standard",
   });
@@ -508,21 +794,6 @@ function getCachedBudget(key: string) {
 
 function setCachedBudget(key: string, value: BudgetSetupResponse) {
   setupCache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS });
-}
-
-function isRateLimited(userId: number | string) {
-  const key = String(userId);
-  const now = Date.now();
-  const recent = (setupRate.get(key) || []).filter(
-    (timestamp: number) => now - timestamp < RATE_LIMIT_WINDOW_MS
-  );
-  if (recent.length >= RATE_LIMIT_MAX_CALLS) {
-    setupRate.set(key, recent);
-    return true;
-  }
-  recent.push(now);
-  setupRate.set(key, recent);
-  return false;
 }
 
 function extractOutputText(data: any) {
@@ -570,18 +841,24 @@ function normalizeRouteContext(
       : parsedRelation;
   const isDomestic = relation === "domestic";
   const hasAiEconomicArea = typeof data?.sameEconomicArea === "boolean";
-  const sameEconomicArea = isDomestic
+  const sameEconomicArea = fallback.sameEconomicArea || isDomestic
     ? true
     : sameAiRegion
       ? true
     : hasAiEconomicArea
       ? Boolean(data.sameEconomicArea)
       : fallback.sameEconomicArea;
+  const relationWithGuardrail =
+    fallback.sameEconomicArea && relation === "long_haul"
+      ? fallback.relation === "domestic"
+        ? "domestic"
+        : "same_region"
+      : relation;
   const isSharedTravelArea =
-    isDomestic || sameEconomicArea || relation === "same_region";
+    isDomestic || sameEconomicArea || relationWithGuardrail === "same_region";
 
   return {
-    relation,
+    relation: relationWithGuardrail,
     originRegion,
     destinationRegion,
     sameEconomicArea,
@@ -610,6 +887,28 @@ function normalizeRouteContext(
   };
 }
 
+function normalizeDestinationQuality(
+  data: any,
+  fallback: DestinationQuality
+): DestinationQuality {
+  const confidence = Math.max(
+    0,
+    Math.min(1, asNumber(data?.confidence, fallback.confidence))
+  );
+
+  return {
+    isPlausibleDestination:
+      typeof data?.isPlausibleDestination === "boolean"
+        ? data.isPlausibleDestination
+        : fallback.isPlausibleDestination,
+    confidence,
+    note:
+      typeof data?.note === "string" && data.note.trim()
+        ? data.note.trim().slice(0, 220)
+        : fallback.note,
+  };
+}
+
 function normalizeSuggestions(
   data: any,
   fallback: BudgetSetupResponse,
@@ -620,6 +919,35 @@ function normalizeSuggestions(
     asNumber(data?.recommendedBudget, fallback.recommendedBudget)
   );
   const routeContext = normalizeRouteContext(data?.routeContext, fallback.routeContext);
+  const destinationQuality = normalizeDestinationQuality(
+    data?.destinationQuality,
+    fallback.destinationQuality
+  );
+  const invalidDestination =
+    !destinationQuality.isPlausibleDestination ||
+    destinationQuality.confidence < 0.35;
+
+  if (invalidDestination) {
+    const warning =
+      input.locale === "es"
+        ? "No parece un destino real o suficientemente concreto. Elige una ciudad, pais o destino de las sugerencias antes de generar el presupuesto."
+        : "This does not look like a real or specific enough destination. Choose a city, country, or suggested destination before generating the budget.";
+
+    return {
+      source: "ai",
+      fit: "unrealistic",
+      summary: warning,
+      recommendedBudget: 0,
+      budgetGap: 0,
+      targetBudget: input.totalBudget,
+      routeContext,
+      destinationQuality,
+      categories: [],
+      warnings: [warning, destinationQuality.note].filter(Boolean),
+      errorCode: "invalid_destination",
+    } satisfies BudgetSetupResponse;
+  }
+
   const shouldGuardAgainstInflation =
     input.durationDays <= 3 &&
     (routeContext.sameEconomicArea ||
@@ -661,6 +989,10 @@ function normalizeSuggestions(
     input,
     routeContext
   );
+  const enforcedTotal = Object.values(enforcedEstimates).reduce(
+    (sum, value) => sum + value,
+    0
+  );
   const rawAdminCosts =
     rawEstimateRecord.Health +
     rawEstimateRecord.Documentation +
@@ -672,14 +1004,17 @@ function normalizeSuggestions(
   const adminCostsRemoved = rawAdminCosts > enforcedAdminCosts;
 
   if (rawSuggestions.length > 0 && adminCostsRemoved) {
-    const enforcedTotal = Object.values(enforcedEstimates).reduce(
-      (sum, value) => sum + value,
-      0
-    );
     if (enforcedTotal > 0) {
       const adjustedBudget = Math.ceil((enforcedTotal * 1.06) / 50) * 50;
       recommendedBudget = Math.min(recommendedBudget, adjustedBudget);
     }
+  }
+
+  if (rawSuggestions.length > 0 && enforcedTotal > 0) {
+    recommendedBudget = Math.max(
+      recommendedBudget,
+      getMinimumRecommendedBudget(enforcedEstimates, routeContext)
+    );
   }
 
   const categories =
@@ -731,6 +1066,7 @@ function normalizeSuggestions(
     budgetGap,
     targetBudget: input.totalBudget,
     routeContext,
+    destinationQuality,
     categories: categories.length > 0 ? categories : fallback.categories,
     warnings:
       [
@@ -746,12 +1082,15 @@ function normalizeSuggestions(
 }
 
 export async function POST(req: Request) {
+  const startedAt = Date.now();
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const body = await req.json().catch(() => ({}));
+  const userId = Number(session.user.id);
+  const tripId = Number(body.tripId) || undefined;
   const totalBudget = asNumber(body.totalBudget);
   const travelers = Math.max(1, Math.round(asNumber(body.travelers, 1)));
   const durationDays = Math.max(1, Math.round(asNumber(body.durationDays, 1)));
@@ -764,6 +1103,7 @@ export async function POST(req: Request) {
     typeof body.travelStyle === "string" ? body.travelStyle : "balanced";
   const comfortLevel =
     typeof body.comfortLevel === "string" ? body.comfortLevel : "standard";
+  const hasDestinationCoordinates = Boolean(body.hasDestinationCoordinates);
 
   if (totalBudget <= 0) {
     return NextResponse.json(
@@ -782,17 +1122,60 @@ export async function POST(req: Request) {
     locale,
     travelStyle,
     comfortLevel,
+    hasDestinationCoordinates,
   };
 
   const fallback = buildFallbackBudget(input);
+  const travelRequirementHint = buildTravelRequirementHint(
+    input,
+    fallback.routeContext
+  );
+  if (
+    !fallback.destinationQuality.isPlausibleDestination &&
+    fallback.destinationQuality.confidence < 0.35
+  ) {
+    await logAiUsage({
+      endpoint: "budget-setup",
+      model: MODEL,
+      source: "fallback",
+      userId,
+      tripId,
+      durationMs: Date.now() - startedAt,
+      status: "invalid_destination",
+      metadata: {
+        origin,
+        destination,
+        targetBudget: totalBudget,
+        routeContext: fallback.routeContext,
+        destinationQuality: fallback.destinationQuality,
+      },
+    });
+    return NextResponse.json(buildInvalidDestinationResponse(input));
+  }
+
   const key = cacheKey(session.user.id, input);
   const cached = getCachedBudget(key);
 
   if (cached) {
     console.info("Tripilot AI budget setup cache hit", {
-      userId: session.user.id,
+      userId,
       model: MODEL,
       destination,
+    });
+    await logAiUsage({
+      endpoint: "budget-setup",
+      model: MODEL,
+      source: "cache",
+      userId,
+      tripId,
+      durationMs: Date.now() - startedAt,
+      status: "cache_hit",
+      metadata: {
+        origin,
+        destination,
+        fit: cached.fit,
+        recommendedBudget: cached.recommendedBudget,
+      },
     });
     return NextResponse.json(cached);
   }
@@ -800,19 +1183,50 @@ export async function POST(req: Request) {
   const apiKey = getOpenAIKey();
 
   if (!apiKey) {
+    await logAiUsage({
+      endpoint: "budget-setup",
+      model: MODEL,
+      source: "fallback",
+      userId,
+      tripId,
+      durationMs: Date.now() - startedAt,
+      status: "missing_api_key",
+      metadata: { origin, destination, targetBudget: totalBudget },
+    });
     return NextResponse.json(fallback);
   }
 
-  if (isRateLimited(session.user.id)) {
+  const limit = await rateLimit({
+    key: `ai:budget-setup:${userId}`,
+    limit: RATE_LIMIT_MAX_CALLS,
+    windowSeconds: RATE_LIMIT_WINDOW_MS / 1000,
+  });
+
+  if (!limit.allowed) {
     const limited = {
       ...fallback,
       warnings: [
         ...fallback.warnings,
         locale === "es"
           ? "Hemos usado una propuesta local para evitar demasiadas llamadas seguidas a la API."
-          : "We used a local proposal to avoid too many consecutive API calls.",
+        : "We used a local proposal to avoid too many consecutive API calls.",
       ],
     } satisfies BudgetSetupResponse;
+    await logAiUsage({
+      endpoint: "budget-setup",
+      model: MODEL,
+      source: "fallback",
+      userId,
+      tripId,
+      durationMs: Date.now() - startedAt,
+      status: "rate_limited",
+      metadata: {
+        origin,
+        destination,
+        targetBudget: totalBudget,
+        rateLimitSource: limit.source,
+      },
+    });
     return NextResponse.json(limited);
   }
 
@@ -828,6 +1242,7 @@ export async function POST(req: Request) {
       "categories",
       "warnings",
       "routeContext",
+      "destinationQuality",
     ],
     properties: {
       fit: { type: "string", enum: ["fits", "tight", "unrealistic"] },
@@ -837,7 +1252,7 @@ export async function POST(req: Request) {
       targetBudget: { type: "number", minimum: 0 },
       categories: {
         type: "array",
-        minItems: 1,
+        minItems: 0,
         items: {
           type: "object",
           additionalProperties: false,
@@ -889,6 +1304,16 @@ export async function POST(req: Request) {
           note: { type: "string" },
         },
       },
+      destinationQuality: {
+        type: "object",
+        additionalProperties: false,
+        required: ["isPlausibleDestination", "confidence", "note"],
+        properties: {
+          isPlausibleDestination: { type: "boolean" },
+          confidence: { type: "number", minimum: 0, maximum: 1 },
+          note: { type: "string" },
+        },
+      },
     },
   };
 
@@ -910,11 +1335,18 @@ export async function POST(req: Request) {
           {
             role: "system",
             content:
-              "You are Tripilot AI. Create a practical whole-trip budget setup. Use only canonical categories. First infer routeContext from BOTH origin and destination: decide whether the trip is domestic, same_region, short_haul, long_haul, or unknown, infer originRegion and destinationRegion, decide whether they share a practical travel/economic area, and decide if SIM, documentation, or health budget is actually needed. This routeContext is the source of truth for those categories. If the trip is within the same practical European/EU/Schengen-style travel area, set relation to same_region, sameEconomicArea to true, and normally set requiresSim, requiresDocumentationBudget, and requiresHealthBudget to false unless you can explain a concrete exception. Use trip duration, travelers, target budget, travel style, and comfort level. The user's totalBudget is their target, not the amount you must force. Propose a realistic recommendedBudget for a normal traveler, not a luxury or worst-case budget, and make category amounts sum close to recommendedBudget. For short same-region trips of 1-3 days, do not pad the estimate: assume low-cost or standard flights, nights = days - 1, modest activities, no intercity transport unless needed, and a small safety margin. If the target is too low, clearly warn that it is tight or unrealistic and provide budgetGap. Respond in the requested locale.",
+              "You are Tripilot AI. Create a practical whole-trip budget setup. Use only canonical categories. First validate destinationQuality from BOTH origin and destination. If destination is a greeting, placeholder, random word, test value, or not a real/specific enough travel destination, set destinationQuality.isPlausibleDestination=false, confidence below 0.35, recommendedBudget=0, categories=[], fit=unrealistic, and explain that the user must choose a real destination. Do not invent a budget for invalid destinations. If destination is plausible, infer routeContext from BOTH origin and destination: decide whether the trip is domestic, same_region, short_haul, long_haul, or unknown, infer originRegion and destinationRegion, decide whether they share a practical travel/economic area, and decide if SIM, documentation, or health budget is actually needed. The provided routeHint and travelRequirementHint are guardrails from Tripilot. Documentation means paid visa, ETA, permit, passport-related fee, or required admin cost; it does not mean carrying an existing passport or ID. Health means paid travel insurance, vaccines, or medical prep that is required or clearly recommended; do not add it by default. Technology/SIM means paid roaming/SIM/eSIM; do not add it when roaming is normally covered or the trip is too short to justify it. If travelRequirementHint.samePracticalTravelArea is true, you must set sameEconomicArea=true, requiresSim=false, requiresDocumentationBudget=false, requiresHealthBudget=false, and set those category amounts to 0 unless the user explicitly provides a concrete special need. For short same-region trips of 1-3 days, do not add intercity transport unless the itinerary requires it, and keep the recommendation lean: low-cost/standard flights, nights = days - 1, modest meals, modest activities, and a small safety margin. If nationality/passport is unknown, use origin only as a weak proxy; when uncertain, prefer 0 EUR plus a warning over inflating visa/health/SIM budgets. The user's totalBudget is their target, not the amount you must force. Propose a realistic recommendedBudget for a normal traveler, not a luxury or worst-case budget, and make category amounts sum close to recommendedBudget. If the target is too low, clearly warn that it is tight or unrealistic and provide budgetGap. Respond in the requested locale.",
           },
           {
             role: "user",
-            content: JSON.stringify(input),
+            content: JSON.stringify({
+              ...input,
+              routeHint: fallback.routeContext,
+              travelRequirementHint,
+              destinationQualityHint: fallback.destinationQuality,
+              pricingInstruction:
+                "Base Documentation only on likely paid visa/ETA/admin requirements, Health only on likely required/recommended medical prep, and SIM only on likely paid connectivity needs. Do not use these as generic padding categories. For long-haul routes, do not use short-haul or European fares; round-trip flight budget must be realistic for the origin-destination distance.",
+            }),
           },
         ],
         text: {
@@ -931,6 +1363,13 @@ export async function POST(req: Request) {
     });
   } catch (error) {
     console.error("OpenAI budget setup request failed:", error);
+    await captureAppError(error, {
+      source: "ai",
+      userId,
+      tripId,
+      path: "/api/ai/budget-setup",
+      metadata: { origin, destination, targetBudget: totalBudget },
+    });
     const timedOut = {
       ...fallback,
       warnings: [
@@ -940,6 +1379,19 @@ export async function POST(req: Request) {
           : "Tripilot used a local proposal because the AI response did not arrive in time.",
       ],
     } satisfies BudgetSetupResponse;
+    await logAiUsage({
+      endpoint: "budget-setup",
+      model: MODEL,
+      source: "fallback",
+      userId,
+      tripId,
+      durationMs: Date.now() - startedAt,
+      status: error instanceof DOMException && error.name === "AbortError"
+        ? "timeout"
+        : "request_failed",
+      errorMessage: error instanceof Error ? error.message : String(error),
+      metadata: { origin, destination, targetBudget: totalBudget },
+    });
     return NextResponse.json(timedOut);
   } finally {
     clearTimeout(timeout);
@@ -948,6 +1400,17 @@ export async function POST(req: Request) {
   if (!response.ok) {
     const details = await response.text().catch(() => "");
     console.error("OpenAI budget setup error:", details);
+    await logAiUsage({
+      endpoint: "budget-setup",
+      model: MODEL,
+      source: "fallback",
+      userId,
+      tripId,
+      durationMs: Date.now() - startedAt,
+      status: `openai_${response.status}`,
+      errorMessage: details,
+      metadata: { origin, destination, targetBudget: totalBudget },
+    });
     return NextResponse.json(fallback, { status: 200 });
   }
 
@@ -957,16 +1420,55 @@ export async function POST(req: Request) {
   try {
     const normalized = normalizeSuggestions(JSON.parse(outputText), fallback, input);
     console.info("Tripilot AI budget setup usage", {
-      userId: session.user.id,
+      userId,
       model: MODEL,
       usage: data.usage,
       fit: normalized.fit,
       source: normalized.source,
     });
+    await logAiUsage({
+      endpoint: "budget-setup",
+      model: MODEL,
+      source: normalized.source,
+      userId,
+      tripId,
+      usage: data.usage,
+      durationMs: Date.now() - startedAt,
+      status: normalized.errorCode || "ok",
+      metadata: {
+        origin,
+        destination,
+        targetBudget: totalBudget,
+        fit: normalized.fit,
+        recommendedBudget: normalized.recommendedBudget,
+        budgetGap: normalized.budgetGap,
+        routeContext: normalized.routeContext,
+        destinationQuality: normalized.destinationQuality,
+      },
+    });
     setCachedBudget(key, normalized);
     return NextResponse.json(normalized);
   } catch (error) {
     console.error("OpenAI budget setup parse error:", error);
+    await captureAppError(error, {
+      source: "ai",
+      userId,
+      tripId,
+      path: "/api/ai/budget-setup",
+      metadata: { origin, destination, targetBudget: totalBudget },
+    });
+    await logAiUsage({
+      endpoint: "budget-setup",
+      model: MODEL,
+      source: "fallback",
+      userId,
+      tripId,
+      usage: data.usage,
+      durationMs: Date.now() - startedAt,
+      status: "parse_error",
+      errorMessage: error instanceof Error ? error.message : String(error),
+      metadata: { origin, destination, targetBudget: totalBudget },
+    });
     return NextResponse.json(fallback);
   }
 }

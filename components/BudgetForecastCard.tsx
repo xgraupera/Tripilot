@@ -176,6 +176,7 @@ export default function BudgetForecastCard({
   const unlockTrip = async () => {
     const response = await fetch("/api/pay/trip", {
       method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ tripId }),
     });
     const { url } = await response.json();
@@ -206,9 +207,7 @@ export default function BudgetForecastCard({
         <div className="space-y-5">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-zinc-500">
-                {eyebrow || "Tripilot"}
-              </p>
+              
               <h2 className="mt-1 flex items-center gap-2 text-2xl font-extrabold text-black">
                 <TrendingUp className="h-5 w-5" />
                 {copy.title}

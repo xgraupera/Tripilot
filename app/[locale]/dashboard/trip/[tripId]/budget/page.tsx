@@ -594,7 +594,7 @@ const handleDeleteCategory = async (index: number, spent: number, category: stri
         </div>
 
         <Dialog open={categoryModalOpen} onOpenChange={setCategoryModalOpen}>
-  <DialogContent className="w-[92vw] rounded-3xl border border-zinc-200 bg-white p-6 shadow-2xl sm:max-w-md">
+  <DialogContent className="w-[92vw] rounded-3xl border border-zinc-200 bg-white p-6 shadow-[0_24px_80px_rgba(0,0,0,0.18)] sm:max-w-md">
     <DialogHeader className="border-b border-zinc-100 pb-4">
       <DialogTitle className="text-2xl font-extrabold text-black">
         {t.budgetpage.addCategoryTitle}

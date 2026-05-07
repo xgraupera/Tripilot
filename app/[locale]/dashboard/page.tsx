@@ -19,6 +19,7 @@ import {
   CalendarDays,
   Bot,
   CloudSun,
+  CheckCircle2,
   Home,
   MapPin,
   Plus,
@@ -46,6 +47,7 @@ type Trip = {
   targetBudget?: number | null;
   latitude?: number | null;
   longitude?: number | null;
+  hasPaidForecast?: boolean;
 };
 
 type WeatherData = {
@@ -445,7 +447,7 @@ export default function DashboardPage() {
   return (
     <SessionProvider>
       <NavBar/>
-      <main className="min-h-screen bg-[#fafafa] px-6 pb-16 pt-28 text-black md:px-10">
+      <main className="min-h-screen bg-zinc-50 px-6 pb-16 pt-28 text-black md:px-10">
         
         <section className="mx-auto grid max-w-7xl gap-5 lg:grid-cols-[260px_1fr]">
           <DashboardSidebar
@@ -583,7 +585,7 @@ export default function DashboardPage() {
             if (!open) resetForm();
           }}
         >
-          <DialogContent className="w-[92vw] rounded-3xl border border-zinc-200 bg-white p-6 shadow-2xl sm:max-w-lg">
+          <DialogContent className="w-[92vw] rounded-3xl border border-zinc-200 bg-white p-6 shadow-[0_24px_80px_rgba(0,0,0,0.18)] sm:max-w-lg">
             <DialogHeader className="border-b border-zinc-100 pb-4">
               <DialogTitle className="text-2xl font-extrabold text-black">
                 {copy.createTitle}
@@ -1177,12 +1179,15 @@ function TripCard({
   today: Date;
   onDelete: (id: number) => void;
 }) {
+  const { data: session } = useSession();
   const start = normalizeDate(trip.startDate);
   const end = normalizeDate(trip.endDate);
   const variant = getTripTemporalStatus(trip, today);
   const daysToStart = diffDays(today, start);
   const daysToEnd = diffDays(today, end);
   const daysSinceEnd = diffDays(end, today);
+  const isPremium = Boolean((session?.user as any)?.isPremium);
+  const isUnlocked = isPremium || Boolean(trip.hasPaidForecast);
 
   const status =
     variant === "current"
@@ -1241,6 +1246,15 @@ function TripCard({
           />
         </div>
       </Link>
+
+      {isUnlocked && (
+        <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs font-bold text-zinc-700">
+          <CheckCircle2 className="h-4 w-4 text-black" />
+          <span>
+            {isPremium ? copy.premiumCoversTrip : copy.tripUnlocked}
+          </span>
+        </div>
+      )}
     </article>
   );
 }

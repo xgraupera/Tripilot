@@ -4,7 +4,7 @@
   "hero": {
     "headline": "Tripilot",
     "subheadline": "Your financial copilot for longer trips.",
-    "subheadline2": "Plan your budget, track your spending, and know before it’s too late if your trip is going off track.",
+    "subheadline2": "Plan the budget, log bookings and expenses, and spot early if the trip is drifting off track.",
     "subheadline3": "Avoid budget surprises. Know early if your trip is going off track.",
     "buttontitle": "Ready to travel without money stress?",
     "cta": "Create your trip"
@@ -12,34 +12,67 @@
   "landing": {
     "hero": {
       "eyebrow": "Smart travel budgeting",
-      "title": "Travel without losing control of your money.",
-      "description": "Tripilot turns budgets, bookings, and daily spend into a clear forecast before the trip drifts off track.",
+      "title": "Budget the trip before booking, then control spending while you travel.",
+      "description": "Tripilot combines simulation, budgets, bookings, and real expenses to forecast drift before it is too late.",
       "simulateCta": "Simulate budget",
       "createCta": "Create trip"
     },
     "cards": {
       "realisticBudget": {
-        "title": "AI budget estimate",
-        "text": "Tripilot AI separates flights, accommodation, daily spend, and safety margin so you can see if the trip fits before booking."
+        "title": "Realistic estimate",
+        "text": "Tripilot AI separates flights, accommodation, daily spend, and margin so you understand whether the trip fits before booking."
       },
       "visibleRisk": {
         "title": "Visible risk",
         "text": "The estimate changes by origin, destination, days, and travelers, then shows if you are controlled, tight, or at risk."
       },
       "ai": {
-        "title": "AI-ready API",
-        "text": "AI can explain deviations, suggest adjustments, and turn travel notes into categories so the budget becomes actionable."
+        "title": "AI for better decisions",
+        "text": "Tripilot AI helps suggest budgets, explain deviations, and recommend adjustments when the trip starts drifting from plan."
+      }
+    },
+    "pricing": {
+      "eyebrow": "Why pay",
+      "title": "Start free. Pay when Tripilot starts protecting your budget.",
+      "description": "The simulator and trip creation help you get started. Advanced alerts and Premium make sense when there is real risk, bookings, and spending to control.",
+      "cta": "Start with Premium",
+      "free": {
+        "title": "Free",
+        "price": "0 EUR",
+        "items": [
+          "Trip simulator before booking.",
+          "Trip creation and initial budget.",
+          "Manual booking and expense tracking."
+        ]
+      },
+      "trip": {
+        "title": "Per-trip unlock",
+        "price": "0.99 EUR",
+        "items": [
+          "Forecast alerts when one trip is at risk.",
+          "Ideal for a specific trip.",
+          "One-time payment, no subscription."
+        ]
+      },
+      "premium": {
+        "title": "Premium",
+        "price": "4.99 EUR / month",
+        "items": [
+          "Advanced alerts across all your trips.",
+          "Budget readings with Tripilot AI.",
+          "Built for longer trips or several trips per year."
+        ]
       }
     },
     "ux": {
-      "eyebrow": "UX proposal",
-      "title": "Simulate first, create the trip after.",
+      "eyebrow": "How it works",
+      "title": "From first estimate to controlled trip.",
       "points": [
-        "Fast input: origin, destination, days, travelers, and budget.",
-        "Instant AI result: forecast total, flights, margin, and risk.",
-        "Expanded form: room-based accommodation, long-trip transport, meals, extras, and safety margin.",
-        "Price distribution chart to see where the cost is concentrated.",
-        "Natural CTA: save the simulation by creating the first trip."
+        "Simulate with origin, destination, days, travelers, and total trip budget.",
+        "Get an intelligent estimate with forecast total, flights, margin, and risk.",
+        "Fine-tune details: room-based accommodation, transport for longer trips, meals, extras, and margin.",
+        "See the distribution to understand where the cost is concentrated.",
+        "Save the simulation as a trip and start with the budget already prepared."
       ]
     },
     "simulator": {
@@ -53,9 +86,9 @@
       "loginToSave": "Log in or sign up to save this trip.",
       "saveError": "Could not save the simulation. Please try again.",
       "formulaTitle": "Formula",
-      "formulaText": "Forecast total = flights + accommodation per night x nights x rooms + intercity transport + activities + insurance + daily spend per traveler x travelers x days + safety margin.",
+      "formulaText": "Forecast total = flights + accommodation per room/night x nights x rooms + intercity transport + activities + insurance/documents when needed + daily spend per traveler x travelers x days + safety margin.",
       "roomsNote": "This trip estimates {{rooms}} room(s) and {{nights}} night(s). Accommodation increases when the number of travelers requires more rooms.",
-      "routeNote": "Tripilot AI adjusts flights and base costs by origin, destination, duration, and travelers. You can edit any number to refine the simulation.",
+      "routeNote": "The budget is for the whole trip and all travelers. Tripilot AI adjusts flights, accommodation, SIM, and document costs by origin, destination, duration, and travelers; you can edit any amount.",
       "adjustmentPrefix": "Suggested adjustment: reduce",
       "adjustmentSuffix": "per traveler per day to fit the budget.",
       "distributionTitle": "Price distribution",
@@ -65,7 +98,7 @@
         "daily": "Daily spend",
         "transport": "Transport",
         "activities": "Activities",
-        "insurance": "Insurance",
+        "insurance": "Insurance/docs",
         "buffer": "Margin"
       },
       "risk": {
@@ -89,7 +122,7 @@
         "accommodationPerNight": "Accommodation per room/night",
         "transport": "Intercity transport (long trips)",
         "activities": "Activities and tours",
-        "insurance": "Insurance and documents",
+        "insurance": "Insurance and documents if needed",
         "mealsPerDay": "Daily meals per traveler",
         "localTransportPerDay": "Daily local transport per traveler",
         "extrasPerDay": "Daily extras per traveler",
@@ -187,8 +220,19 @@
     "currentPlan": "Current plan",
     "standardPlan": "Standard plan",
     "premiumActive": "Premium active",
+    "premiumActivated": "Premium activated",
+    "standardPrice": "Per-trip alerts: 0.99 EUR when risk exists",
+    "premiumPrice": "4.99 EUR / month",
     "upgrade": "Upgrade to Premium",
     "manageSubscription": "Manage subscription",
+    "upgradeHint": "Premium unlocks forecast alerts across all your trips.",
+    "manageSubscriptionHint": "From Stripe's secure portal you can update payment details, view invoices, or cancel the subscription.",
+    "cancelPremium": "Cancel Premium",
+    "cancelingPremium": "Canceling...",
+    "keepPremium": "Keep Premium",
+    "cancelPremiumDescription": "The subscription will be canceled in Stripe at the end of the paid period and Tripilot will update your account. You keep Premium until then.",
+    "cancelPremiumSuccess": "Premium will cancel at the end of the period",
+    "cancelPremiumFailed": "Could not cancel the subscription",
     "passwordMismatch": "Passwords do not match.",
     "profileUpdated": "Profile updated",
     "profileError": "Could not update the profile",
@@ -272,7 +316,9 @@
     "timelineLoading": "Calculating trip data...",
     "spentOf": "of",
     "noPendingReservations": "No pending bookings",
-    "noRecentExpenses": "No recent expenses"
+    "noRecentExpenses": "No recent expenses",
+    "tripUnlocked": "Forecast active",
+    "premiumCoversTrip": "Premium active"
   },
   "privacyPage": {
     "title": "Privacy Policy",
@@ -396,11 +442,11 @@
   "spanish": "Español",
   "version": "Version",
   "aboutpage": {
-    "title": "🌍 About Tripilot",
-    "p1": "Tripilot was born from a love of travel and a passion for simple, smart planning. We believe every journey — whether across the world or across your country — deserves to be well organized, budget-conscious, and memorable for the right reasons.",
-    "p2": "Our mission is to empower travelers to plan, track, and experience their adventures with confidence. Tripilot combines intuitive design with practical tools for managing budgets, checklists, itineraries, and shared travel expenses.",
-    "p3": "We’re a small, independent team of explorers, designers, and developers who understand the challenges of planning trips. Tripilot is built for travelers, by travelers.",
-    "footer": "Your financial copilot for longer trips. ✈️"
+    "title": "About Tripilot",
+    "p1": "Tripilot exists to make travel money planning as clear as choosing the destination. The app brings budgets, bookings, and real expenses into one simple view.",
+    "p2": "Our mission is to help you know whether a trip fits before booking and whether it stays under control while you are traveling.",
+    "p3": "We build Tripilot as a practical, calm, easy-to-use tool: fewer spreadsheets, fewer surprises, and better decisions in time.",
+    "footer": "Your financial copilot for longer trips."
   },
   "loading": {
     "tripInfo": "Loading trip information...",
@@ -488,50 +534,49 @@
     "fixedOption": "Fixed - known cost, will not change",
     "variableOption": "Variable - depends on daily spending",
     "mixedOption": "Mixed - fixed + variable",
-      "dailyAllowance": "You can spend up to {{amount}} per day",
-      "forecastCard": {
-        "title": "Budget Forecast",
-        "totalForecast": "Forecast total",
-        "budget": "Budget",
-        "remaining": "Remaining",
-        "over": "Over budget",
-        "onTrack": "You are on track with your budget.",
-        "overMessage": "You are expected to exceed your budget by {{amount}}.",
-        "emptyTip": "Add budgets, reservations, and real expenses to get useful forecast alerts.",
-        "lockedTitle": "Budget alerts are locked",
-        "unlockTrip": "Unlock alerts for this trip",
-        "goPremium": "Go Premium",
-        "alertsTitle": "Budget alerts",
-        "noAlertsTitle": "No critical alerts",
-        "noAlertsDescription": "Reservations, fixed costs, and daily spending pace fit inside the current budget."
-      },
-      "deleteCategoryTitle": "Delete category",
-    "deleteCategory": "Delete",
-      "categoryDeleted": "Category deleted",
-      "noCategoriesTitle": "Budget categories are not defined yet",
-      "noCategoriesDescription": "The total spent shown above is the real trip spend from Expenses. Add budget categories to compare each cost against a plan and unlock more precise forecast alerts.",
-      "aiTitle": "Tripilot AI",
-      "aiHeading": "Ask about your budget",
-      "aiIntro": "Tripilot combines budget, real expenses, pending bookings, days, and travelers to answer without double-counting costs.",
-      "aiPlaceholder": "e.g. am I on track for the rest of the trip?",
-      "aiAsk": "Ask",
-      "aiThinking": "Thinking...",
-      "aiAnswer": "Answer",
-      "aiError": "Could not ask Tripilot AI",
-      "aiApiMode": "API active",
-      "aiLocalMode": "Local reading",
-      "aiRiskOk": "Controlled",
-      "aiRiskWatch": "Watch",
-      "aiRiskRisk": "Risk",
-      "aiDefaultQuestion": "Am I on track for the rest of the trip?",
-      "aiSuggestions": [
-        "Am I on track?",
-        "Which category is most worrying?",
-        "How much can I spend per day?"
-      ],
-      "empty": "No categories match this filter."
+    "dailyAllowance": "You can spend up to {{amount}} per day",
+    "forecastCard": {
+      "title": "Budget Forecast",
+      "totalForecast": "Forecast total",
+      "budget": "Budget",
+      "remaining": "Remaining",
+      "over": "Over budget",
+      "onTrack": "You are on track with your budget.",
+      "overMessage": "You are expected to exceed your budget by {{amount}}.",
+      "emptyTip": "Add budgets, reservations, and real expenses to get useful forecast alerts.",
+      "lockedTitle": "Budget alerts are locked",
+      "unlockTrip": "Unlock alerts for 0.99 EUR",
+      "goPremium": "Go Premium",
+      "alertsTitle": "Budget alerts",
+      "noAlertsTitle": "No critical alerts",
+      "noAlertsDescription": "Reservations, fixed costs, and daily spending pace fit inside the current budget."
     },
-
+    "deleteCategoryTitle": "Delete category",
+    "deleteCategory": "Delete",
+    "categoryDeleted": "Category deleted",
+    "noCategoriesTitle": "Budget categories are not defined yet",
+    "noCategoriesDescription": "The total spent shown above is the real trip spend from Expenses. Add budget categories to compare each cost against a plan and unlock more precise forecast alerts.",
+    "aiTitle": "Tripilot AI",
+    "aiHeading": "Ask about your budget",
+    "aiIntro": "Tripilot combines budget, real expenses, pending bookings, days, and travelers to answer without double-counting costs.",
+    "aiPlaceholder": "e.g. am I on track for the rest of the trip?",
+    "aiAsk": "Ask",
+    "aiThinking": "Thinking...",
+    "aiAnswer": "Answer",
+    "aiError": "Could not ask Tripilot AI",
+    "aiApiMode": "API active",
+    "aiLocalMode": "Local reading",
+    "aiRiskOk": "Controlled",
+    "aiRiskWatch": "Watch",
+    "aiRiskRisk": "Risk",
+    "aiDefaultQuestion": "Am I on track for the rest of the trip?",
+    "aiSuggestions": [
+      "Am I on track?",
+      "Which category is most worrying?",
+      "How much can I spend per day?"
+    ],
+    "empty": "No categories match this filter."
+  },
   "checklistpage": {
     "title": "🧾 Travel Checklist",
     "intro": "Don’t leave anything behind. Create your packing list, check off what’s ready, and travel knowing you have everything you need.",
@@ -554,10 +599,8 @@
     "add": "Add",
     "taskRequired": "Please enter a task name.",
     "all": "All",
-    "saveChanges": "Save changes",
-    "saving": "Saving..."
+    "saveChanges": "Save changes"
   },
-  
   "expensespage": {
     "title": "Expenses Log",
     "intro": "Your journey, your numbers. Log your daily expenses and see how they align with your planned budget — because enjoying the trip also means understanding it.",
@@ -615,7 +658,7 @@
     "deleteReservation": "Delete",
     "empty": "There are no reservations for this filter yet."
   },
-    "tripmainpage": {
+  "tripmainpage": {
     "mainOverview": "Main Overview",
     "welcomeIntro": "Welcome to your travel journal. See your trip at a glance — key dates, destinations, and travelers, all beautifully organized in one place.",
     "tripDetails": "Trip Details",
@@ -643,15 +686,15 @@
     "budgetSetupTitle": "Complete the initial budget",
     "budgetSetupIntro": "Enter a manual estimate for each category. Later, Tripilot AI can suggest these amounts automatically.",
     "budgetSetupAiTitle": "Tripilot AI proposal",
-    "budgetSetupTargetBudget": "We use your {{amount}} target as a reference; the split shows the realistic recommendation for this trip.",
+    "budgetSetupTargetBudget": "We use your {{amount}} target as a reference; the proposal shows a realistic budget for the whole trip.",
     "budgetSetupAiLoading": "Generating budget proposal...",
     "budgetSetupAiReady": "Tripilot AI prepared an initial proposal. Review it and adjust anything you need before saving.",
     "budgetSetupAiFallback": "Tripilot prepared a local proposal from the trip details. You can rerun AI or adjust every category before saving.",
     "budgetSetupAiError": "The automatic proposal could not be generated. You can complete the budget manually.",
     "budgetSetupTargetMissing": "Enter a target budget to generate an initial proposal.",
     "budgetSetupTargetInput": "Target budget",
-    "budgetSetupTargetRequired": "Enter a target budget greater than zero to generate the split.",
-    "budgetSetupGenerateAi": "Generate split",
+    "budgetSetupTargetRequired": "Enter a target budget greater than zero to generate the proposal.",
+    "budgetSetupGenerateAi": "Generate proposal",
     "budgetSetupLowBudgetWarning": "This budget looks low. Tripilot recommends getting closer to {{recommended}}; you are {{gap}} short for a safer trip.",
     "budgetSetupObjectiveCompare": "User target: {{objective}}. The total shown is the realistic recommendation.",
     "budgetSetupFitFits": "Fits",
@@ -672,6 +715,4 @@
     "noCoordinates": "No coordinates found for this trip.",
     "removeCityConfirm": "Are you sure you want to remove {{city}}?"
   }
-
-  
 }

@@ -1,8 +1,8 @@
 "use client";
 
-import NavBar from "@/components/NavBar";
-import { SessionProvider } from "next-auth/react";
 import { useParams } from "next/navigation";
+import { FileText } from "lucide-react";
+import PublicPageFrame from "@/components/PublicPageFrame";
 import en from "@/i18n/en.json";
 import es from "@/i18n/es.json";
 
@@ -13,29 +13,37 @@ export default function TermsPage() {
   const copy = t.termsPage;
 
   return (
-    <SessionProvider>
-      <NavBar />
-      <main className="min-h-screen bg-zinc-50 px-6 pt-28 pb-16 text-black">
-        <section className="mx-auto max-w-3xl space-y-6 rounded-lg border border-zinc-200 bg-white p-8 shadow-sm">
-          <h1 className="text-center text-4xl font-extrabold">
-            {copy.title}
-          </h1>
-          <p className="text-justify leading-7 text-zinc-700">{copy.intro}</p>
-
-          {copy.sections.map((section) => (
-            <div key={section.title} className="space-y-2">
-              <h2 className="text-2xl font-bold">{section.title}</h2>
-              <p className="text-justify leading-7 text-zinc-700">
-                {section.text}
-              </p>
-            </div>
-          ))}
-
-          <p className="pt-4 text-center text-sm text-zinc-500">
+    <PublicPageFrame
+      eyebrow={t.termsConditions}
+      title={copy.title}
+      intro={copy.intro}
+      aside={
+        <div>
+          <div className="grid h-11 w-11 place-items-center rounded-2xl bg-white text-black">
+            <FileText className="h-5 w-5" />
+          </div>
+          <p className="mt-6 text-sm font-semibold uppercase tracking-[0.22em] text-zinc-400">
+            Tripilot
+          </p>
+          <p className="mt-4 text-sm leading-7 text-zinc-300">
             {copy.updated}
           </p>
-        </section>
-      </main>
-    </SessionProvider>
+        </div>
+      }
+    >
+      <div className="space-y-4">
+        {copy.sections.map((section) => (
+          <section
+            key={section.title}
+            className="rounded-2xl border border-zinc-200 bg-zinc-50 p-5"
+          >
+            <h2 className="text-lg font-bold text-black">{section.title}</h2>
+            <p className="mt-3 text-sm leading-7 text-zinc-600">
+              {section.text}
+            </p>
+          </section>
+        ))}
+      </div>
+    </PublicPageFrame>
   );
 }

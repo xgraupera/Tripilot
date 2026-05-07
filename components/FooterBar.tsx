@@ -1,26 +1,25 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter, usePathname, useParams } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import en from "@/i18n/en.json";
 import es from "@/i18n/es.json";
 
-interface FooterBarProps {
-  tripId?: string;
-}
+type FooterTrip = {
+  id: number;
+  name: string;
+};
 
-export default function FooterBar({ tripId }: FooterBarProps) {
-  const params = useParams();
-
+export default function FooterBar() {
   const pathname = usePathname();
   const router = useRouter();
 
-  const [trips, setTrips] = useState<any[]>([]);
+  const [trips, setTrips] = useState<FooterTrip[]>([]);
   const [openTripId, setOpenTripId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
 
-    const segments = pathname?.split("/") || [];
+  const segments = pathname?.split("/") || [];
   const locale = segments[1] === "es" ? "es" : "en";
   const t = locale === "es" ? es : en;
 
@@ -69,12 +68,12 @@ export default function FooterBar({ tripId }: FooterBarProps) {
 */}
   return (
     <footer className="bg-black px-6 py-10 text-white">
-      <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-10">
+      <div className="max-w-7xl mx-auto grid grid-cols-1 gap-10 md:grid-cols-3">
         {/* Branding */}
         <div>
-          <p className="text-lg font-semibold">{t.hero.headline}</p>
-          <p className="text-sm mt-2">{t.hero.subheadline}</p>
-          <p className="text-xs text-gray-400 mt-2 max-w-xs">
+          <p className="text-lg font-semibold">Tripilot</p>
+          <p className="mt-2 text-sm text-zinc-200">{t.hero.subheadline}</p>
+          <p className="mt-2 max-w-xs text-xs leading-6 text-zinc-400">
             {t.hero.subheadline3}
           </p>
            <div className="mt-4 flex flex-col items-start gap-2">
@@ -82,7 +81,7 @@ export default function FooterBar({ tripId }: FooterBarProps) {
   <select
     value={currentLocale}
     onChange={(e) => changeLanguage(e.target.value as "en" | "es")}
-    className="bg-black border border-zinc-600 text-sm text-white rounded px-2 py-1 w-full max-w-[150px]"
+    className="w-full max-w-[150px] rounded-full border border-zinc-600 bg-black px-3 py-2 text-sm text-white"
   >
     <option value="en">English</option>
     <option value="es">Español</option>
@@ -149,9 +148,9 @@ export default function FooterBar({ tripId }: FooterBarProps) {
       </div>
 
       {/* Bottom bar */}
-      <div className="mt-8 border-t border-gray-700 pt-4 text-center text-sm text-gray-400">
+      <div className="mt-8 border-t border-gray-800 pt-4 text-center text-sm text-zinc-500">
         <p>Version 2.0</p>
-        © {new Date().getFullYear()} Tripilot Ltd
+        &copy; {new Date().getFullYear()} Tripilot Ltd
       </div>
 
       

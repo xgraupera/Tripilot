@@ -4,42 +4,75 @@
   "hero": {
     "headline": "Tripilot",
     "subheadline": "Tu copiloto financiero para viajes largos.",
-    "subheadline2": "Planea tu presupuesto, controla tus gastos y sabe antes de que sea demasiado tarde si tu viaje se está desviando.",
-    "subheadline3": "Evita sorpresas en el presupuesto. Sabe antes de que sea demasiado tarde si tu viaje se está desviando.",
-     "buttontitle": "Preparado para viajar sin estrés por el dinero?",
+    "subheadline2": "Planifica el presupuesto, registra reservas y gastos, y detecta a tiempo si el viaje se esta desviando.",
+    "subheadline3": "Evita sorpresas en el presupuesto. Detecta a tiempo si tu viaje se esta desviando.",
+    "buttontitle": "Preparado para viajar sin estrés por el dinero?",
     "cta": "Crea tu viaje"
   },
   "landing": {
     "hero": {
       "eyebrow": "Presupuesto de viaje inteligente",
-      "title": "Viaja sin perder el control del dinero.",
-      "description": "Tripilot convierte el presupuesto, reservas y gastos diarios en una prevision clara antes de que el viaje se desvie.",
+      "title": "Presupuesta el viaje antes de reservar y controla el gasto mientras viajas.",
+      "description": "Tripilot combina simulacion, presupuestos, reservas y gastos reales para anticipar desviaciones antes de que sea tarde.",
       "simulateCta": "Simular presupuesto",
       "createCta": "Crear viaje"
     },
     "cards": {
       "realisticBudget": {
-        "title": "Presupuesto con IA",
-        "text": "Tripilot AI separa vuelos, alojamiento, gasto diario y margen para ver si el viaje cabe antes de reservar."
+        "title": "Estimacion realista",
+        "text": "Tripilot AI separa vuelos, alojamiento, gasto diario y margen para que entiendas si el viaje encaja antes de reservar."
       },
       "visibleRisk": {
         "title": "Riesgo visible",
         "text": "La estimacion cambia por origen, destino, dias y viajeros, y te muestra si vas controlado, ajustado o en riesgo."
       },
       "ai": {
-        "title": "IA preparada por API",
-        "text": "La IA puede explicar desviaciones, sugerir ajustes y convertir notas de viaje en categorias para que el presupuesto sea accionable."
+        "title": "IA para decidir mejor",
+        "text": "Tripilot AI ayuda a proponer presupuestos, explicar desviaciones y sugerir ajustes cuando el viaje empieza a salirse del plan."
+      }
+    },
+    "pricing": {
+      "eyebrow": "Por que pagar",
+      "title": "Empieza gratis. Paga cuando Tripilot empieza a proteger tu presupuesto.",
+      "description": "La simulacion y la creacion del viaje te ayudan a arrancar. Las alertas avanzadas y Premium tienen sentido cuando ya hay riesgo real, reservas y gastos que controlar.",
+      "cta": "Empezar con Premium",
+      "free": {
+        "title": "Gratis",
+        "price": "0 EUR",
+        "items": [
+          "Simulador de viaje antes de reservar.",
+          "Creacion de viajes y presupuesto inicial.",
+          "Registro manual de reservas y gastos."
+        ]
+      },
+      "trip": {
+        "title": "Desbloqueo por viaje",
+        "price": "0,99 EUR",
+        "items": [
+          "Alertas de forecast cuando un viaje esta en riesgo.",
+          "Ideal para un viaje concreto.",
+          "Pago puntual, sin suscripcion."
+        ]
+      },
+      "premium": {
+        "title": "Premium",
+        "price": "4,99 EUR / mes",
+        "items": [
+          "Alertas avanzadas en todos tus viajes.",
+          "Lecturas de presupuesto con Tripilot AI.",
+          "Pensado para viajes largos o varios viajes al ano."
+        ]
       }
     },
     "ux": {
-      "eyebrow": "UX propuesta",
-      "title": "Simula primero, crea el viaje despues.",
+      "eyebrow": "Como funciona",
+      "title": "Del primer calculo al viaje controlado.",
       "points": [
-        "Entrada rapida: origen, destino, dias, viajeros y presupuesto.",
-        "Resultado IA instantaneo: total previsto, vuelos, margen y riesgo.",
-        "Formulario expandido: alojamiento por habitacion, transporte en viajes largos, comida, extras y margen.",
-        "Grafico de distribucion para ver donde se concentra el coste.",
-        "CTA natural: guardar la simulacion creando el primer viaje."
+        "Simula con origen, destino, dias, viajeros y presupuesto total.",
+        "Recibe una estimacion inteligente con total previsto, vuelos, margen y riesgo.",
+        "Ajusta los detalles: alojamiento por habitacion, transporte si el viaje es largo, comida, extras y margen.",
+        "Visualiza la distribucion para entender donde se concentra el coste.",
+        "Guarda la simulacion como viaje y empieza con el presupuesto ya preparado."
       ]
     },
     "simulator": {
@@ -53,9 +86,9 @@
       "loginToSave": "Inicia sesion o registrate para guardar este viaje.",
       "saveError": "No se pudo guardar la simulacion. Intentalo de nuevo.",
       "formulaTitle": "Formula",
-      "formulaText": "Total previsto = vuelos + alojamiento por noche x noches x habitaciones + transporte entre ciudades + actividades + seguro + gasto diario por persona x viajeros x dias + margen.",
+      "formulaText": "Total previsto = vuelos + alojamiento por habitacion/noche x noches x habitaciones + transporte entre ciudades + actividades + seguro/documentacion si aplica + gasto diario por persona x viajeros x dias + margen.",
       "roomsNote": "Para este viaje se estiman {{rooms}} habitacion(es) y {{nights}} noche(s). El alojamiento sube cuando el numero de viajeros requiere mas habitaciones.",
-      "routeNote": "Tripilot AI ajusta vuelos y costes base segun origen, destino, duracion y viajeros. Puedes editar cualquier cifra para afinar la simulacion.",
+      "routeNote": "El presupuesto es para todo el viaje y todos los viajeros. Tripilot AI ajusta vuelos, alojamiento, SIM y documentacion segun origen, destino, duracion y viajeros; puedes editar cualquier cifra.",
       "adjustmentPrefix": "Ajuste sugerido: baja",
       "adjustmentSuffix": "por persona y dia para entrar en presupuesto.",
       "distributionTitle": "Distribucion del precio",
@@ -65,7 +98,7 @@
         "daily": "Gasto diario",
         "transport": "Transporte",
         "activities": "Actividades",
-        "insurance": "Seguro",
+        "insurance": "Seguro/doc.",
         "buffer": "Margen"
       },
       "risk": {
@@ -89,7 +122,7 @@
         "accommodationPerNight": "Alojamiento por noche / habitacion",
         "transport": "Transporte entre ciudades (viajes largos)",
         "activities": "Actividades y tours",
-        "insurance": "Seguro y documentacion",
+        "insurance": "Seguro y documentacion si aplica",
         "mealsPerDay": "Comida diaria por persona",
         "localTransportPerDay": "Transporte local diario por persona",
         "extrasPerDay": "Extras diarios por persona",
@@ -187,8 +220,19 @@
     "currentPlan": "Plan actual",
     "standardPlan": "Plan estandar",
     "premiumActive": "Premium activo",
+    "premiumActivated": "Premium activado",
+    "standardPrice": "Alertas por viaje: 0,99 EUR cuando haya riesgo",
+    "premiumPrice": "4,99 EUR / mes",
     "upgrade": "Pasar a Premium",
     "manageSubscription": "Gestionar suscripcion",
+    "upgradeHint": "Premium desbloquea las alertas de forecast de todos tus viajes.",
+    "manageSubscriptionHint": "Desde el portal seguro de Stripe puedes actualizar metodo de pago, ver facturas o cancelar la suscripcion.",
+    "cancelPremium": "Cancelar Premium",
+    "cancelingPremium": "Cancelando...",
+    "keepPremium": "Mantener Premium",
+    "cancelPremiumDescription": "La suscripcion se cancelara en Stripe al final del periodo ya pagado y Tripilot actualizara tu cuenta. Mantendras Premium hasta entonces.",
+    "cancelPremiumSuccess": "Premium se cancelara al final del periodo",
+    "cancelPremiumFailed": "No se pudo cancelar la suscripcion",
     "passwordMismatch": "Las contrasenas no coinciden.",
     "profileUpdated": "Perfil actualizado",
     "profileError": "No se pudo actualizar el perfil",
@@ -272,7 +316,9 @@
     "timelineLoading": "Calculando datos del viaje...",
     "spentOf": "de",
     "noPendingReservations": "Sin reservas pendientes",
-    "noRecentExpenses": "Sin gastos recientes"
+    "noRecentExpenses": "Sin gastos recientes",
+    "tripUnlocked": "Forecast activo",
+    "premiumCoversTrip": "Premium activo"
   },
   "privacyPage": {
     "title": "Politica de privacidad",
@@ -396,13 +442,12 @@
   "spanish": "Español",
   "version": "Versión",
   "aboutpage": {
-    "title": "🌍 Sobre Tripilot",
-    "p1": "Tripilot nació del amor por los viajes y la pasión por una planificación simple e inteligente. Creemos que cada viaje — ya sea al otro lado del mundo o dentro de tu país — merece estar bien organizado, ajustado al presupuesto y ser memorable por las razones correctas.",
-    "p2": "Nuestra misión es ayudar a los viajeros a planificar, controlar y disfrutar sus aventuras con confianza. Tripilot combina un diseño intuitivo con herramientas prácticas para gestionar presupuestos, listas, itinerarios y gastos compartidos.",
-    "p3": "Somos un pequeño equipo independiente de exploradores, diseñadores y desarrolladores que entendemos los retos de planificar viajes. Tripilot está hecho por viajeros, para viajeros.",
-    "footer": "Tu copiloto financiero para viajes largos. ✈️"
+    "title": "Sobre Tripilot",
+    "p1": "Tripilot nace para que planificar dinero en un viaje sea tan claro como elegir destino. La app une presupuesto, reservas y gastos reales en una sola lectura sencilla.",
+    "p2": "Nuestra mision es ayudarte a saber si un viaje encaja antes de reservar y si se mantiene bajo control mientras estas viajando.",
+    "p3": "Construimos Tripilot como una herramienta practica, sobria y facil de usar: menos hojas de calculo, menos sorpresas y mejores decisiones a tiempo.",
+    "footer": "Tu copiloto financiero para viajes largos."
   },
-  
   "loading": {
     "tripInfo": "Cargando información del viaje...",
     "expenses": "Cargando gastos..."
@@ -434,7 +479,6 @@
     "backToDashboard": "← Volver al tablero",
     "addCity": "+ Agregar ciudad"
   },
-
   "contactpage": {
     "title": "Contacto",
     "intro": "¡Nos encantaría saber de ti! Ya sea una pregunta, sugerencia o propuesta de colaboración, siempre estamos encantados de conectar con otros viajeros y creadores.",
@@ -447,7 +491,7 @@
     "send": "Enviar mensaje",
     "direct": "O escríbenos directamente a"
   },
-   "categories": {
+  "categories": {
     "flights": "Vuelos",
     "accommodation": "Alojamiento",
     "internal_transport": "Transporte interno",
@@ -490,24 +534,24 @@
     "fixedOption": "Fijo - coste conocido, no cambia",
     "variableOption": "Variable - depende del gasto diario",
     "mixedOption": "Mixto - fijo + variable",
-      "dailyAllowance": "Puedes gastar hasta {{amount}} al dia",
-      "forecastCard": {
-        "title": "Forecast de presupuesto",
-        "totalForecast": "Total previsto",
-        "budget": "Presupuesto",
-        "remaining": "Disponible",
-        "over": "En riesgo",
-        "onTrack": "Vas bien respecto al presupuesto.",
-        "overMessage": "La prevision supera tu presupuesto en {{amount}}.",
-        "emptyTip": "Anade presupuestos, reservas y gastos reales para recibir alertas utiles.",
-        "lockedTitle": "Alertas de presupuesto bloqueadas",
-        "unlockTrip": "Desbloquear alertas de este viaje",
-        "goPremium": "Pasar a Premium",
-        "alertsTitle": "Alertas de presupuesto",
-        "noAlertsTitle": "Sin alertas criticas",
-        "noAlertsDescription": "Las reservas, los costes fijos y el ritmo de gasto diario entran dentro del presupuesto actual."
-      },
-      "deleteCategoryTitle": "Eliminar categoria",
+    "dailyAllowance": "Puedes gastar hasta {{amount}} al dia",
+    "forecastCard": {
+      "title": "Forecast de presupuesto",
+      "totalForecast": "Total previsto",
+      "budget": "Presupuesto",
+      "remaining": "Disponible",
+      "over": "En riesgo",
+      "onTrack": "Vas bien respecto al presupuesto.",
+      "overMessage": "La prevision supera tu presupuesto en {{amount}}.",
+      "emptyTip": "Anade presupuestos, reservas y gastos reales para recibir alertas utiles.",
+      "lockedTitle": "Alertas de presupuesto bloqueadas",
+      "unlockTrip": "Desbloquear alertas por 0,99 EUR",
+      "goPremium": "Pasar a Premium",
+      "alertsTitle": "Alertas de presupuesto",
+      "noAlertsTitle": "Sin alertas criticas",
+      "noAlertsDescription": "Las reservas, los costes fijos y el ritmo de gasto diario entran dentro del presupuesto actual."
+    },
+    "deleteCategoryTitle": "Eliminar categoria",
     "deleteCategory": "Eliminar",
     "categoryDeleted": "Categoria eliminada",
     "noCategoriesTitle": "Todavia no hay categorias de presupuesto",
@@ -533,7 +577,6 @@
     ],
     "empty": "No hay categorias que coincidan con este filtro."
   },
-
   "checklistpage": {
     "title": "🧾 Lista de viaje",
     "intro": "No olvides nada. Crea tu lista, marca lo que ya está listo y viaja con la tranquilidad de tenerlo todo.",
@@ -556,10 +599,9 @@
     "add": "Añadir",
     "taskRequired": "Introduce un nombre para la tarea.",
     "all": "Todos",
-    "saveChanges": "Guardar cambios",
-    "saving": "Guardando..."
+    "saveChanges": "Guardar cambios"
   },
-    "expensespage": {
+  "expensespage": {
     "title": "Registro de Gastos",
     "intro": "Tu viaje, tus números. Registra tus gastos diarios y verifica cómo se alinean con tu presupuesto planeado — disfrutar del viaje también significa entenderlo.",
     "all": "Todos",
@@ -616,7 +658,7 @@
     "deleteReservation": "Eliminar",
     "empty": "Todavia no hay reservas para este filtro."
   },
-   "tripmainpage": {
+  "tripmainpage": {
     "mainOverview": "Vista General",
     "welcomeIntro": "Bienvenido a tu diario de viaje. Visualiza tu viaje de un vistazo — fechas clave, destinos y viajeros, todo organizado en un solo lugar.",
     "tripDetails": "Detalles del Viaje",
@@ -644,15 +686,15 @@
     "budgetSetupTitle": "Completa el presupuesto inicial",
     "budgetSetupIntro": "Rellena una estimacion manual para cada categoria. Mas adelante Tripilot AI podra proponer estos importes automaticamente.",
     "budgetSetupAiTitle": "Propuesta de Tripilot AI",
-    "budgetSetupTargetBudget": "Usamos tu objetivo de {{amount}} como referencia; el reparto muestra la recomendacion realista para este viaje.",
+    "budgetSetupTargetBudget": "Usamos tu objetivo de {{amount}} como referencia; la propuesta muestra un presupuesto realista para todo el viaje.",
     "budgetSetupAiLoading": "Generando propuesta de presupuesto...",
     "budgetSetupAiReady": "Tripilot AI ha preparado una propuesta inicial. Revisala y ajusta lo que necesites antes de guardar.",
     "budgetSetupAiFallback": "Tripilot ha preparado una propuesta local con los datos del viaje. Puedes recalcular con IA o ajustar las categorias antes de guardar.",
     "budgetSetupAiError": "No se pudo generar la propuesta automatica. Puedes completar el presupuesto manualmente.",
     "budgetSetupTargetMissing": "Introduce un presupuesto objetivo para generar una propuesta inicial.",
     "budgetSetupTargetInput": "Presupuesto objetivo",
-    "budgetSetupTargetRequired": "Introduce un presupuesto objetivo mayor que cero para generar el reparto.",
-    "budgetSetupGenerateAi": "Generar reparto",
+    "budgetSetupTargetRequired": "Introduce un presupuesto objetivo mayor que cero para generar la propuesta.",
+    "budgetSetupGenerateAi": "Generar propuesta",
     "budgetSetupLowBudgetWarning": "Este presupuesto parece bajo. Tripilot recomienda acercarse a {{recommended}}; faltarian {{gap}} para viajar con mas margen.",
     "budgetSetupObjectiveCompare": "Objetivo del usuario: {{objective}}. El total mostrado es la recomendacion realista.",
     "budgetSetupFitFits": "Encaja",

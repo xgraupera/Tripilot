@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 
 let googleMapsPromise: Promise<void> | null = null;
@@ -18,10 +18,36 @@ type MapPoint = {
   lng: number;
 };
 
+type TripCity = {
+  name?: string;
+  country?: string;
+  latitude?: string | number | null;
+  longitude?: string | number | null;
+};
+
+type TripMapTrip = {
+  id: number;
+  name: string;
+  startDate: string;
+  endDate: string;
+  durationDays: number;
+  travelers: number;
+  latitude?: string | number | null;
+  longitude?: string | number | null;
+  cities?: TripCity[];
+};
+
+type MapLabels = {
+  days: string;
+  travelers: string;
+  open: string;
+  clusterTitle: string;
+};
+
 function loadGoogleMaps() {
   if (!googleMapsPromise) {
     googleMapsPromise = new Promise((resolve, reject) => {
-      if (typeof window !== "undefined" && (window as any).google?.maps) {
+      if (typeof window !== "undefined" && window.google?.maps) {
         resolve();
         return;
       }
@@ -43,7 +69,7 @@ function loadGoogleMaps() {
   return googleMapsPromise;
 }
 
-export default function TripsMap({ trips }: { trips: any[] }) {
+export default function TripsMap({ trips }: { trips: TripMapTrip[] }) {
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstance = useRef<google.maps.Map | null>(null);
   const markersRef = useRef<google.maps.Marker[]>([]);
@@ -53,11 +79,24 @@ export default function TripsMap({ trips }: { trips: any[] }) {
 
   const router = useRouter();
   const params = useParams();
-  const locale = (params as any)?.locale ?? "en";
-  const labels =
-    locale === "es"
-      ? { days: "dias", travelers: "viajeros", open: "Abrir viaje" }
-      : { days: "days", travelers: "travelers", open: "Open trip" };
+  const locale = params?.locale === "es" ? "es" : "en";
+  const labels = useMemo<MapLabels>(
+    () =>
+      locale === "es"
+        ? {
+            days: "dias",
+            travelers: "viajeros",
+            open: "Abrir viaje",
+            clusterTitle: "viajes",
+          }
+        : {
+            days: "days",
+            travelers: "travelers",
+            open: "Open trip",
+            clusterTitle: "trips",
+          },
+    [locale]
+  );
 
   useEffect(() => {
     const handler = (event: MouseEvent) => {
@@ -137,7 +176,7 @@ export default function TripsMap({ trips }: { trips: any[] }) {
       }
 
       const cities = Array.isArray(trip.cities) ? trip.cities : [];
-      cities.forEach((city: any, index: number) => {
+      cities.forEach((city, index: number) => {
         if (
           city.latitude === null ||
           city.latitude === undefined ||
@@ -153,10 +192,12 @@ export default function TripsMap({ trips }: { trips: any[] }) {
         const lng = Number(city.longitude);
         if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
 
+        const cityTitle = city.name || trip.name;
+
         tripPoints.push({
           id: `${trip.id}-city-${index}`,
           tripId: trip.id,
-          title: city.country ? `${city.name}, ${city.country}` : city.name,
+          title: city.country ? `${cityTitle}, ${city.country}` : cityTitle,
           tripName: trip.name,
           startDate: trip.startDate,
           endDate: trip.endDate,
@@ -176,7 +217,9 @@ export default function TripsMap({ trips }: { trips: any[] }) {
       return;
     }
 
-    const infoWindow = new google.maps.InfoWindow({ maxWidth: 220 });
+    const infoWindow = new google.maps.InfoWindow({
+      maxWidth: Math.max(180, Math.min(240, window.innerWidth - 56)),
+    });
     infoWindowRef.current = infoWindow;
 
     google.maps.event.clearListeners(mapInstance.current, "click");
@@ -200,7 +243,9 @@ export default function TripsMap({ trips }: { trips: any[] }) {
       const marker = new google.maps.Marker({
         position,
         map: mapInstance.current!,
-        title: isCluster ? `${cluster.points.length} trips` : point.title,
+        title: isCluster
+          ? `${cluster.points.length} ${labels.clusterTitle}`
+          : point.title,
         icon: isCluster
           ? {
               url: clusterIcon(cluster.points.length),
@@ -214,7 +259,7 @@ export default function TripsMap({ trips }: { trips: any[] }) {
             },
       });
 
-      marker.addListener("click", (event: any) => {
+      marker.addListener("click", (event: google.maps.MapMouseEvent) => {
         event?.domEvent?.stopPropagation?.();
         infoWindow.setContent(
           isCluster
@@ -222,6 +267,10 @@ export default function TripsMap({ trips }: { trips: any[] }) {
             : pointPopup(point, labels, locale)
         );
         infoWindow.open(mapInstance.current!, marker);
+        mapInstance.current!.panTo(position);
+        if (window.innerWidth < 640) {
+          window.setTimeout(() => mapInstance.current?.panBy(0, -70), 120);
+        }
 
         google.maps.event.addListenerOnce(infoWindow, "domready", () => {
           cluster.points.forEach((clusterPoint) => {
@@ -244,7 +293,7 @@ export default function TripsMap({ trips }: { trips: any[] }) {
       mapInstance.current.fitBounds(bounds);
       mapInstance.current.setZoom(Math.min(mapInstance.current.getZoom()!, 4));
     }
-  }, [mapReady, trips, router, locale]);
+  }, [mapReady, trips, router, locale, labels]);
 
   return (
     <div className="relative h-[360px] w-full overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100 shadow-sm xl:h-[400px]">
@@ -267,8 +316,12 @@ export default function TripsMap({ trips }: { trips: any[] }) {
           box-shadow: none !important;
         }
         .gm-style .gm-style-iw-d {
+          max-width: calc(100vw - 56px) !important;
           overflow: visible !important;
           padding: 0 !important;
+        }
+        .gm-style .gm-style-iw-c {
+          max-width: calc(100vw - 56px) !important;
         }
         .gm-style .gm-style-iw-c::after,
         .gm-ui-hover-effect {
@@ -292,8 +345,8 @@ function pointPopup(
   );
 
   return `
-    <div style="font-family:Inter,Arial,sans-serif;line-height:1.25;padding:14px;background:white;border:1px solid #e4e4e7;border-radius:14px;min-width:210px;box-shadow:0 16px 40px rgba(0,0,0,.12)">
-      <button id="trip-${point.id}" style="font:inherit;font-weight:800;margin:0 0 8px 0;color:#111;cursor:pointer;background:none;border:0;padding:0;text-align:left">
+    <div style="box-sizing:border-box;font-family:Inter,Arial,sans-serif;line-height:1.25;padding:12px;background:white;border:1px solid #e4e4e7;border-radius:14px;width:min(220px,calc(100vw - 64px));max-width:calc(100vw - 64px);box-shadow:0 16px 40px rgba(0,0,0,.12)">
+      <button id="trip-${point.id}" style="font:inherit;font-weight:800;margin:0 0 8px 0;color:#111;cursor:pointer;background:none;border:0;padding:0;text-align:left;max-width:100%;overflow-wrap:anywhere">
         ${escapeHtml(point.title)}
       </button>
       <div style="font-size:12px;color:#52525b;margin:0 0 5px 0">${escapeHtml(point.tripName)}</div>
@@ -330,7 +383,7 @@ function clusterPopup(
     .join("");
 
   return `
-    <div style="font-family:Inter,Arial,sans-serif;line-height:1.25;padding:14px;background:white;border:1px solid #e4e4e7;border-radius:14px;min-width:230px;box-shadow:0 16px 40px rgba(0,0,0,.12)">
+    <div style="box-sizing:border-box;font-family:Inter,Arial,sans-serif;line-height:1.25;padding:12px;background:white;border:1px solid #e4e4e7;border-radius:14px;width:min(230px,calc(100vw - 64px));max-width:calc(100vw - 64px);box-shadow:0 16px 40px rgba(0,0,0,.12)">
       <div style="font-weight:800;color:#111">${points.length} ${locale === "es" ? "destinos" : "destinations"}</div>
       ${list}
     </div>
@@ -338,14 +391,29 @@ function clusterPopup(
 }
 
 function clusterPoints(points: MapPoint[]) {
-  const buckets = new Map<string, MapPoint[]>();
+  const buckets: MapPoint[][] = [];
+  const threshold = points.length > 18 ? 1.4 : points.length > 8 ? 1.1 : 0.85;
 
   points.forEach((point) => {
-    const key = `${Math.round(point.lat * 2) / 2}:${Math.round(point.lng * 2) / 2}`;
-    buckets.set(key, [...(buckets.get(key) || []), point]);
+    const bucket = buckets.find((items) => {
+      const centerLat =
+        items.reduce((sum, item) => sum + item.lat, 0) / items.length;
+      const centerLng =
+        items.reduce((sum, item) => sum + item.lng, 0) / items.length;
+      return (
+        Math.abs(centerLat - point.lat) <= threshold &&
+        Math.abs(centerLng - point.lng) <= threshold
+      );
+    });
+
+    if (bucket) {
+      bucket.push(point);
+    } else {
+      buckets.push([point]);
+    }
   });
 
-  return Array.from(buckets.values()).map((bucket) => ({
+  return buckets.map((bucket) => ({
     points: bucket,
     lat: bucket.reduce((sum, point) => sum + point.lat, 0) / bucket.length,
     lng: bucket.reduce((sum, point) => sum + point.lng, 0) / bucket.length,

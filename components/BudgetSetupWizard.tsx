@@ -18,6 +18,8 @@ interface Props {
   targetBudget?: number | null;
   origin?: string | null;
   tripName?: string;
+  destinationLatitude?: number | null;
+  destinationLongitude?: number | null;
   durationDays?: number;
   travelers?: number;
   onComplete: (totalBudget: number) => void;
@@ -40,9 +42,10 @@ type BudgetSetupData = {
   targetBudget?: number;
   categories?: Array<{ category: string; amount: number; reason?: string }>;
   warnings?: string[];
+  errorCode?: "invalid_destination";
 };
 
-const AI_BUDGET_CACHE_VERSION = 7;
+const AI_BUDGET_CACHE_VERSION = 11;
 
 const BUDGET_CATEGORIES: BudgetCategory[] = [
   { key: "Flights", type: "fixed", group: "main" },
@@ -63,6 +66,8 @@ export default function BudgetSetupWizard({
   targetBudget,
   origin,
   tripName,
+  destinationLatitude,
+  destinationLongitude,
   durationDays,
   travelers,
   onComplete,
@@ -98,6 +103,7 @@ export default function BudgetSetupWizard({
     }
 
     const requestPayload = {
+      tripId,
       origin: origin || "",
       destination: tripName || "",
       totalBudget: target,
@@ -105,6 +111,11 @@ export default function BudgetSetupWizard({
       locale,
       travelers: travelers || 1,
       durationDays: durationDays || 1,
+      hasDestinationCoordinates:
+        typeof destinationLatitude === "number" &&
+        Number.isFinite(destinationLatitude) &&
+        typeof destinationLongitude === "number" &&
+        Number.isFinite(destinationLongitude),
     };
     const cacheKey = `tripilot.aiBudgetSetup.${JSON.stringify(requestPayload)}`;
 
@@ -151,6 +162,21 @@ export default function BudgetSetupWizard({
       }
 
       const data = await res.json();
+      if (data?.errorCode === "invalid_destination") {
+        const summary =
+          typeof data.summary === "string"
+            ? data.summary
+            : t.tripmainpage.budgetSetupAiError;
+        setAiState({
+          status: "error",
+          source: data.source === "fallback" ? "fallback" : "ai",
+          fit: "unrealistic",
+          summary,
+          warnings: normalizeWarnings(data.warnings, summary),
+        });
+        window.localStorage.removeItem(cacheKey);
+        return;
+      }
       if (!hasValidCategories(data)) {
         applyAiBudget(buildLocalBudget(target));
         return;
@@ -183,7 +209,17 @@ export default function BudgetSetupWizard({
     aiRequested.current = true;
     setSetupTargetBudget(String(Math.round(targetBudget)));
     requestAiBudget(targetBudget);
-  }, [defaults, durationDays, targetBudget, travelers, tripName, origin, locale]);
+  }, [
+    defaults,
+    destinationLatitude,
+    destinationLongitude,
+    durationDays,
+    targetBudget,
+    travelers,
+    tripName,
+    origin,
+    locale,
+  ]);
 
   const activeTargetBudget = Number(setupTargetBudget) || 0;
 
@@ -201,8 +237,8 @@ export default function BudgetSetupWizard({
     const people = Math.max(1, travelers || 1);
     const nights = Math.max(1, days - 1);
     const rooms = Math.max(1, Math.ceil(people / 2));
-    const source = (origin || "").toLowerCase();
-    const destination = (tripName || "").toLowerCase();
+    const source = normalizePlaceText(origin || "");
+    const destination = normalizePlaceText(tripName || "");
     const sourceZone = detectZone(source);
     const destinationZone = detectZone(destination);
     const intraEurope = sourceZone === "europe" && destinationZone === "europe";
@@ -214,16 +250,47 @@ export default function BudgetSetupWizard({
         (source.includes("españa") && destination.includes("españa")));
     const expensive =
       destination.includes("tokyo") ||
+      destination.includes("tokio") ||
+      destination.includes("japan") ||
+      destination.includes("japon") ||
+      destination.includes("osaka") ||
+      destination.includes("kyoto") ||
       destination.includes("new york") ||
       destination.includes("london") ||
-      destination.includes("paris");
+      destination.includes("paris") ||
+      destination.includes("singapore") ||
+      destination.includes("singapur");
+    const longHaulBudgetDestination =
+      destination.includes("bangkok") ||
+      destination.includes("thailand") ||
+      destination.includes("tailandia") ||
+      destination.includes("phuket") ||
+      destination.includes("chiang mai") ||
+      destination.includes("mexico");
+    const longHaulDestination =
+      expensive ||
+      longHaulBudgetDestination ||
+      destinationZone === "asia" ||
+      destinationZone === "america";
     const longTrip = days >= 5;
     const needsSim = !intraEurope && sourceZone !== destinationZone;
     const shortTripFactor = days <= 2 ? 0.68 : days <= 3 ? 0.82 : 1;
     const routeFactor = sameCountry ? 0.76 : intraEurope ? (days <= 3 ? 0.82 : 0.88) : 1;
-    const flightBase = sameCountry ? 65 : intraEurope ? (days <= 3 ? 95 : 115) : expensive ? 680 : 240;
-    const nightlyBase = (expensive ? 145 : 95) * routeFactor;
-    const dailyBase = (expensive ? 68 : 45) * routeFactor;
+    const flightBase = sameCountry
+      ? 65
+      : intraEurope
+        ? days <= 3
+          ? 95
+          : 115
+        : expensive
+          ? 680
+          : longHaulDestination
+            ? 600
+            : 240;
+    const nightlyBase =
+      (expensive ? 145 : longHaulBudgetDestination ? 78 : 95) * routeFactor;
+    const dailyBase =
+      (expensive ? 68 : longHaulBudgetDestination ? 38 : 45) * routeFactor;
     const base: Record<string, number> = {
       Flights: flightBase * people,
       Accommodation: nightlyBase * nights * rooms,
@@ -319,9 +386,7 @@ export default function BudgetSetupWizard({
         typeof data.summary === "string"
           ? data.summary
           : t.tripmainpage.budgetSetupAiReady,
-      warnings: Array.isArray(data.warnings)
-        ? data.warnings.filter((warning: unknown) => typeof warning === "string")
-        : [],
+      warnings: normalizeWarnings(data.warnings, data.summary),
     });
   }
 
@@ -363,8 +428,8 @@ export default function BudgetSetupWizard({
   }
 
   return (
-    <div className="fixed inset-0 z-[2147483647] flex h-screen min-h-screen w-screen items-start justify-center overflow-y-auto bg-black/80 px-3 py-4 backdrop-blur-sm [min-height:100dvh] sm:items-center sm:px-4 sm:py-8">
-      <section className="max-h-[calc(100dvh-2rem)] w-full max-w-3xl overflow-y-auto rounded-3xl border border-zinc-200 bg-[#fafafa] p-4 shadow-2xl sm:max-h-[90vh] sm:p-6">
+    <div className="tripilot-budget-wizard fixed bottom-0 left-0 right-0 top-0 z-[2147483647] flex h-[100dvh] min-h-[100svh] w-screen items-start justify-center overflow-y-auto overscroll-contain bg-black/55 px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] backdrop-blur-sm sm:items-center sm:px-4 sm:py-8">
+      <section className="max-h-[calc(100dvh-2rem)] w-full max-w-3xl overflow-y-auto rounded-3xl border border-zinc-200 bg-white p-4 shadow-[0_24px_80px_rgba(0,0,0,0.18)] sm:max-h-[90vh] sm:p-6">
         
           <div className="mb-6 flex flex-col gap-4">
           <div>
@@ -593,6 +658,24 @@ function formatTemplate(template: string, values: Record<string, string>) {
   );
 }
 
+function normalizeWarnings(value: unknown, summary?: unknown) {
+  if (!Array.isArray(value)) return [];
+
+  const normalizedSummary =
+    typeof summary === "string" ? summary.trim().toLowerCase() : "";
+  const seen = new Set<string>();
+
+  return value
+    .filter((warning): warning is string => typeof warning === "string")
+    .map((warning) => warning.trim())
+    .filter((warning) => {
+      const key = warning.toLowerCase();
+      if (!warning || key === normalizedSummary || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+}
+
 function fitLabel(fit: NonNullable<AiState["fit"]>, t: typeof es) {
   if (fit === "fits") return t.tripmainpage.budgetSetupFitFits;
   if (fit === "tight") return t.tripmainpage.budgetSetupFitTight;
@@ -607,8 +690,54 @@ function fitClass(fit: NonNullable<AiState["fit"]>) {
   return `${base} bg-red-50 text-red-700`;
 }
 
+function normalizePlaceText(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
 function detectZone(value: string) {
-  const normalized = value.toLowerCase();
+  const normalized = normalizePlaceText(value);
+  const europeSignals = [
+    "europe",
+    "europa",
+    "schengen",
+    "spain",
+    "espana",
+    "barcelona",
+    "madrid",
+    "germany",
+    "alemania",
+    "deutschland",
+    "nuremberg",
+    "nurnberg",
+    "bavaria",
+    "bayern",
+    "france",
+    "francia",
+    "italy",
+    "italia",
+    "austria",
+    "portugal",
+    "netherlands",
+    "paises bajos",
+    "belgium",
+    "belgica",
+    "czech",
+    "czechia",
+    "chequia",
+    "ireland",
+    "irlanda",
+    "switzerland",
+    "suiza",
+    "poland",
+    "polonia",
+  ];
+  if (europeSignals.some((signal) => normalized.includes(signal))) {
+    return "europe";
+  }
+
   if (
     normalized.includes("spain") ||
     normalized.includes("espana") ||
@@ -647,6 +776,26 @@ function detectZone(value: string) {
     normalized.includes("países bajos")
   ) {
     return "europe";
+  }
+
+  const asiaSignals = [
+    "asia",
+    "tokyo",
+    "tokio",
+    "japan",
+    "japon",
+    "osaka",
+    "kyoto",
+    "bangkok",
+    "thailand",
+    "tailandia",
+    "phuket",
+    "chiang mai",
+    "singapore",
+    "singapur",
+  ];
+  if (asiaSignals.some((signal) => normalized.includes(signal))) {
+    return "asia";
   }
 
   if (

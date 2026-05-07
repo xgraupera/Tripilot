@@ -1,74 +1,72 @@
 "use client";
 
-import { SessionProvider } from "next-auth/react";
-import NavBar from "@/components/NavBar";
+import { useParams } from "next/navigation";
+import { Bot, Gauge, WalletCards } from "lucide-react";
+import PublicPageFrame from "@/components/PublicPageFrame";
 import en from "@/i18n/en.json";
 import es from "@/i18n/es.json";
-import { useParams } from "next/navigation";
 
 export default function AboutPage() {
-
   const params = useParams();
-const locale = params?.locale || "en";
-const t = locale === "es" ? es : en;
+  const locale = params?.locale === "es" ? "es" : "en";
+  const t = locale === "es" ? es : en;
+
+  const cards = [
+    {
+      icon: WalletCards,
+      title: t.how.steps.one.title,
+      text: t.how.steps.one.desc,
+    },
+    {
+      icon: Gauge,
+      title: t.how.steps.two.title,
+      text: t.how.steps.two.desc,
+    },
+    {
+      icon: Bot,
+      title: t.how.steps.three.title,
+      text: t.how.steps.three.desc,
+    },
+  ];
 
   return (
-    <>  <SessionProvider>
-      <NavBar />
-      <main className="p-8 bg-gray-50 text-center space-y-8 pt-20">
-        <h1 className="text-4xl font-bold">{t.aboutpage.title}</h1>
-
-        <section className="max-w-3xl mx-auto text-gray-700 leading-relaxed space-y-4">
-          <p>
-           {t.aboutpage.p1}
+    <PublicPageFrame
+      eyebrow={t.aboutUs}
+      title={t.aboutpage.title}
+      intro={t.aboutpage.p1}
+      aside={
+        <div>
+          <p className="text-sm font-semibold uppercase tracking-[0.22em] text-zinc-400">
+            Tripilot
           </p>
-
-          <p>
-            {t.aboutpage.p2}
+          <p className="mt-4 text-2xl font-extrabold leading-tight">
+            {t.hero.subheadline}
           </p>
-
-          <p>
-            {t.aboutpage.p3}
+          <p className="mt-4 text-sm leading-7 text-zinc-300">
+            {t.hero.subheadline3}
           </p>
-        </section>
+        </div>
+      }
+    >
+      <div className="space-y-5 text-base leading-8 text-zinc-700">
+        <p>{t.aboutpage.p2}</p>
+        <p>{t.aboutpage.p3}</p>
+      </div>
 
-        <p className="text-gray-500 text-sm mt-8">
-          {t.aboutpage.footer}
-        </p>
-
-
-        {/* 📝 HOW IT WORKS */}
- 
-        <section className="py-10 px-6 text-center">
-          <div className=" mx-auto grid  gap-8 text-[#000000]">
-            <h2 className="text-3xl font-bold text-[#000000]">
-  {t.how.title}
-</h2>
-  <div className=" p-2 flex flex-col items-center">
-    
-    <h3 className="font-semibold text-xl mb-2">{t.how.steps.one.title}</h3>
-    <p className="text-center">{t.how.steps.one.desc}</p>
-  </div>
-
-  <div className=" p-2 flex flex-col items-center">
-    
-    <h3 className="font-semibold text-xl mb-2">{t.how.steps.two.title}</h3>
-    <p className="text-center">{t.how.steps.two.desc}</p>
-  </div>
-
-  <div className="p-2 flex flex-col items-center">
-    
-    <h3 className="font-semibold text-xl mb-2">{t.how.steps.three.title}</h3>
-    <p className="text-center">{t.how.steps.three.desc}</p>
-  </div>
-</div>
-
-
-        </section>
-           
- 
-      </main>
-        </SessionProvider>
-    </>
+      <div className="mt-10 grid gap-4 md:grid-cols-3">
+        {cards.map((card) => (
+          <article
+            key={card.title}
+            className="rounded-2xl border border-zinc-200 bg-zinc-50 p-5"
+          >
+            <card.icon className="mb-5 h-5 w-5 text-black" />
+            <h2 className="text-lg font-bold text-black">{card.title}</h2>
+            <p className="mt-3 text-sm leading-6 text-zinc-600">
+              {card.text}
+            </p>
+          </article>
+        ))}
+      </div>
+    </PublicPageFrame>
   );
 }

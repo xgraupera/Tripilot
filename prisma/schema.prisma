@@ -148,4 +148,48 @@ model Payment {
 
   user User @relation(fields: [userId], references: [id])
   trip Trip? @relation(fields: [tripId], references: [id])
+
+  @@unique([stripeId])
+  @@index([userId])
+  @@index([tripId])
+}
+
+model AiUsageLog {
+  id             Int      @id @default(autoincrement())
+  endpoint       String
+  model          String?
+  source         String
+  userId         Int?
+  tripId         Int?
+  promptTokens   Int?
+  responseTokens Int?
+  totalTokens    Int?
+  costUsd        Float?
+  durationMs     Int?
+  status         String
+  errorMessage   String?
+  metadata       Json?
+  createdAt      DateTime @default(now())
+
+  @@index([endpoint])
+  @@index([userId])
+  @@index([tripId])
+  @@index([createdAt])
+}
+
+model AppErrorLog {
+  id          Int      @id @default(autoincrement())
+  source      String
+  message     String
+  stack       String?
+  userId      Int?
+  tripId      Int?
+  path        String?
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  @@index([source])
+  @@index([userId])
+  @@index([tripId])
+  @@index([createdAt])
 }

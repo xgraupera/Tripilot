@@ -4,6 +4,9 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { verifyTripOwnership } from "@/lib/auth";
 import { calculateForecast } from "@/lib/forecast/budgetForecast";
+import { logAiUsage } from "@/lib/aiUsage";
+import { captureAppError } from "@/lib/errorTracking";
+import { rateLimit } from "@/lib/rateLimit";
 
 const MODEL = process.env.OPENAI_BUDGET_MODEL || "gpt-5-mini";
 const AI_TIMEOUT_MS = 40_000;
@@ -14,15 +17,11 @@ const BUDGET_CHAT_VERSION = 4;
 
 const globalForAi = globalThis as unknown as {
   tripilotBudgetChatCache?: Map<string, { expiresAt: number; value: BudgetChatResponse }>;
-  tripilotBudgetChatRate?: Map<string, number[]>;
 };
 
 const chatCache =
   globalForAi.tripilotBudgetChatCache ??
   (globalForAi.tripilotBudgetChatCache = new Map());
-const chatRate =
-  globalForAi.tripilotBudgetChatRate ??
-  (globalForAi.tripilotBudgetChatRate = new Map());
 
 type BudgetChatResponse = {
   source: "ai" | "fallback";
@@ -201,21 +200,6 @@ function setCachedChat(key: string, value: BudgetChatResponse) {
   chatCache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS });
 }
 
-function isRateLimited(userId: number | string) {
-  const key = String(userId);
-  const now = Date.now();
-  const recent = (chatRate.get(key) || []).filter(
-    (timestamp: number) => now - timestamp < RATE_LIMIT_WINDOW_MS
-  );
-  if (recent.length >= RATE_LIMIT_MAX_CALLS) {
-    chatRate.set(key, recent);
-    return true;
-  }
-  recent.push(now);
-  chatRate.set(key, recent);
-  return false;
-}
-
 function getElapsedDays(startDate: Date, endDate: Date) {
   const start = new Date(startDate);
   const end = new Date(endDate);
@@ -239,6 +223,7 @@ function getElapsedDays(startDate: Date, endDate: Date) {
 }
 
 export async function POST(req: Request) {
+  const startedAt = Date.now();
   const body = await req.json().catch(() => ({}));
   const tripId = Number(body.tripId);
   const question =
@@ -345,6 +330,16 @@ export async function POST(req: Request) {
   const apiKey = getOpenAIKey();
 
   if (!apiKey) {
+    await logAiUsage({
+      endpoint: "budget-chat",
+      model: MODEL,
+      source: "fallback",
+      userId: trip.userId,
+      tripId,
+      durationMs: Date.now() - startedAt,
+      status: "missing_api_key",
+      metadata: { question, locale },
+    });
     return NextResponse.json(fallback);
   }
 
@@ -382,19 +377,45 @@ export async function POST(req: Request) {
       tripId,
       model: MODEL,
     });
+    await logAiUsage({
+      endpoint: "budget-chat",
+      model: MODEL,
+      source: "cache",
+      userId: trip.userId,
+      tripId,
+      durationMs: Date.now() - startedAt,
+      status: "cache_hit",
+      metadata: { question, locale, riskLevel: cached.riskLevel },
+    });
     return NextResponse.json(cached);
   }
 
-  if (isRateLimited(trip.userId)) {
+  const limit = await rateLimit({
+    key: `ai:budget-chat:${trip.userId}`,
+    limit: RATE_LIMIT_MAX_CALLS,
+    windowSeconds: RATE_LIMIT_WINDOW_MS / 1000,
+  });
+
+  if (!limit.allowed) {
     const limited = {
       ...fallback,
       actions: [
         ...fallback.actions,
         locale === "es"
           ? "Espera unos minutos antes de hacer mas preguntas a la IA."
-          : "Wait a few minutes before asking more AI questions.",
+        : "Wait a few minutes before asking more AI questions.",
       ],
     } satisfies BudgetChatResponse;
+    await logAiUsage({
+      endpoint: "budget-chat",
+      model: MODEL,
+      source: "fallback",
+      userId: trip.userId,
+      tripId,
+      durationMs: Date.now() - startedAt,
+      status: "rate_limited",
+      metadata: { question, locale, rateLimitSource: limit.source },
+    });
     return NextResponse.json(limited);
   }
 
@@ -501,6 +522,13 @@ export async function POST(req: Request) {
     });
   } catch (error) {
     console.error("OpenAI budget chat request failed:", error);
+    await captureAppError(error, {
+      source: "ai",
+      userId: trip.userId,
+      tripId,
+      path: "/api/ai/budget-chat",
+      metadata: { question, locale },
+    });
     const timedOut = {
       ...fallback,
       actions: [
@@ -510,6 +538,19 @@ export async function POST(req: Request) {
           : "Tripilot used a local reading because the AI response did not arrive in time.",
       ],
     } satisfies BudgetChatResponse;
+    await logAiUsage({
+      endpoint: "budget-chat",
+      model: MODEL,
+      source: "fallback",
+      userId: trip.userId,
+      tripId,
+      durationMs: Date.now() - startedAt,
+      status: error instanceof DOMException && error.name === "AbortError"
+        ? "timeout"
+        : "request_failed",
+      errorMessage: error instanceof Error ? error.message : String(error),
+      metadata: { question, locale },
+    });
     return NextResponse.json(timedOut);
   } finally {
     clearTimeout(timeout);
@@ -518,6 +559,17 @@ export async function POST(req: Request) {
   if (!response.ok) {
     const details = await response.text().catch(() => "");
     console.error("OpenAI budget chat error:", details);
+    await logAiUsage({
+      endpoint: "budget-chat",
+      model: MODEL,
+      source: "fallback",
+      userId: trip.userId,
+      tripId,
+      durationMs: Date.now() - startedAt,
+      status: `openai_${response.status}`,
+      errorMessage: details,
+      metadata: { question, locale },
+    });
     return NextResponse.json(fallback);
   }
 
@@ -533,10 +585,47 @@ export async function POST(req: Request) {
       usage: data.usage,
       riskLevel: normalized.riskLevel,
     });
+    await logAiUsage({
+      endpoint: "budget-chat",
+      model: MODEL,
+      source: normalized.source,
+      userId: trip.userId,
+      tripId,
+      usage: data.usage,
+      durationMs: Date.now() - startedAt,
+      status: "ok",
+      metadata: {
+        question,
+        locale,
+        riskLevel: normalized.riskLevel,
+        alertCount: forecast.alerts.length,
+        totalForecast: forecast.totalForecast,
+        totalBudget,
+      },
+    });
     setCachedChat(key, normalized);
     return NextResponse.json(normalized);
   } catch (error) {
     console.error("OpenAI budget chat parse error:", error);
+    await captureAppError(error, {
+      source: "ai",
+      userId: trip.userId,
+      tripId,
+      path: "/api/ai/budget-chat",
+      metadata: { question, locale },
+    });
+    await logAiUsage({
+      endpoint: "budget-chat",
+      model: MODEL,
+      source: "fallback",
+      userId: trip.userId,
+      tripId,
+      usage: data.usage,
+      durationMs: Date.now() - startedAt,
+      status: "parse_error",
+      errorMessage: error instanceof Error ? error.message : String(error),
+      metadata: { question, locale },
+    });
     return NextResponse.json(fallback);
   }
 }

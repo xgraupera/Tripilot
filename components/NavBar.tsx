@@ -97,12 +97,10 @@ export default function NavBar({ tripId }: NavBarProps) {
               className="h-8 w-8 shrink-0"
             />
             <div className="block min-w-0">
-              <p className="truncate text-sm font-extrabold leading-4">
+              <p className=" text-lg font-extrabold leading-4">
                 Tripilot
               </p>
-              <p className="hidden truncate text-xs text-zinc-500 sm:block">
-                {tripId ? t.tripmainpage.mainOverview : t.dashboard}
-              </p>
+              
             </div>
           </Link>
 
@@ -154,7 +152,7 @@ export default function NavBar({ tripId }: NavBarProps) {
                 </button>
 
                 {profileOpen && (
-                  <div className="absolute right-0 mt-3 w-56 overflow-hidden rounded-2xl border border-zinc-200 bg-white p-2 text-black shadow-xl">
+                  <div className="absolute right-0 mt-3 w-56 overflow-hidden rounded-2xl border border-zinc-200 bg-white p-2 text-black shadow-[0_18px_60px_rgba(0,0,0,0.14)]">
                     <div className="px-3 py-2">
                       <p className="truncate text-sm font-bold">{userLabel}</p>
                       <p className="truncate text-xs text-zinc-500">
@@ -184,8 +182,8 @@ export default function NavBar({ tripId }: NavBarProps) {
       </nav>
 
       {tripLinks.length > 0 && (
-        <nav className="fixed bottom-4 left-4 right-4 z-50 md:hidden">
-          <div className="mx-auto grid max-w-md grid-cols-5 items-center gap-1 rounded-3xl border border-zinc-200 bg-white/95 p-2 text-black shadow-2xl backdrop-blur">
+        <nav className="fixed bottom-4 left-4 right-4 z-50 pb-[env(safe-area-inset-bottom)] md:hidden">
+          <div className="mx-auto grid max-w-md grid-cols-5 items-center gap-1 rounded-3xl border border-zinc-200 bg-white p-2 text-black [box-shadow:none]">
             {tripLinks.map((link) => (
               <MobileNavItem
                 key={link.href}
@@ -215,7 +213,15 @@ export default function NavBar({ tripId }: NavBarProps) {
               </button>
 
               {moreOpen && (
-                <div className="absolute bottom-16 right-0 w-56 rounded-2xl border border-zinc-200 bg-white p-2 text-black shadow-2xl">
+                <div className="absolute bottom-16 right-0 w-60 rounded-2xl border border-zinc-200 bg-white p-2 text-black shadow-[0_18px_60px_rgba(0,0,0,0.14)]">
+                  {tripId && (
+                    <MenuLink
+                      href={`${withLocale(`/dashboard/trip/${tripId}/expenses`)}?addExpense=1`}
+                      icon={Plus}
+                      label={t.expensespage.addExpense}
+                      onClick={closeMenus}
+                    />
+                  )}
                   {secondaryTripLinks.map((link) => (
                     <MenuLink
                       key={link.href}

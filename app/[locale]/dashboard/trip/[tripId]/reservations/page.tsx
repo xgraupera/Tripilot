@@ -548,8 +548,20 @@ const submitReservation = async () => {
         {/* Reservas */}
         <section className="space-y-5">
         {filteredRows.length === 0 && (
-          <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-6 text-sm font-medium text-zinc-500">
-            {t.reservationspage.empty}
+          <div className="rounded-3xl border border-dashed border-zinc-300 bg-white p-6 text-center shadow-sm sm:p-8">
+            <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-zinc-100 text-black">
+              <Plus className="h-5 w-5" />
+            </div>
+            <p className="mx-auto max-w-sm text-sm font-medium leading-6 text-zinc-500">
+              {t.reservationspage.empty}
+            </p>
+            <button
+              type="button"
+              onClick={() => openReservationForm()}
+              className="mt-5 inline-flex h-11 items-center justify-center rounded-full bg-black px-5 text-sm font-semibold text-white transition hover:bg-zinc-800"
+            >
+              {t.reservationspage.addReservation}
+            </button>
           </div>
         )}
         {categories.filter(cat => categoryFilter === "All" || cat === categoryFilter).map(cat => {
@@ -668,7 +680,7 @@ const submitReservation = async () => {
     border border-zinc-200
     bg-white
     p-6
-    shadow-2xl
+    shadow-[0_24px_80px_rgba(0,0,0,0.18)]
   "
 >
 
@@ -829,7 +841,7 @@ const submitReservation = async () => {
     border border-zinc-200
     bg-white
     p-6
-    shadow-2xl
+    shadow-[0_24px_80px_rgba(0,0,0,0.18)]
   "
 >
 
