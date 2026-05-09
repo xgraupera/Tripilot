@@ -36,6 +36,10 @@ export default async function LocaleLayout({
       </main>
 
       <FooterBar />
+      <div
+        aria-hidden="true"
+        className="h-[max(2rem,env(safe-area-inset-bottom))] shrink-0 bg-black"
+      />
       <FeedbackHost />
       <SpeedInsights />
     </div>
