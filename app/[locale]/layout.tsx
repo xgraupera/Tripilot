@@ -18,10 +18,14 @@ export default async function LocaleLayout({
     notFound();
   }
   return (
-    <div className="flex flex-col min-h-screen font-sans">
+    <div className="flex min-h-screen w-full min-w-0 max-w-full flex-col overflow-x-hidden bg-black font-sans">
       <main
         className="
+          w-full
+          max-w-full
+          min-w-0
           flex-1
+          overflow-x-hidden
           bg-zinc-50
           pt-[env(safe-area-inset-top)]
           pb-[env(safe-area-inset-bottom)]

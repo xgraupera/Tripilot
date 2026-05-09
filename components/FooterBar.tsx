@@ -1,26 +1,35 @@
 "use client";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter, usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import en from "@/i18n/en.json";
 import es from "@/i18n/es.json";
+import {
+  getSeoGuideAlternatePathForPath,
+  getSeoGuidePath,
+} from "@/lib/seoGuideRoutes";
 
 type FooterTrip = {
   id: number;
   name: string;
 };
 
-export default function FooterBar() {
+type FooterBarProps = {
+  localeOverride?: "en" | "es";
+};
+
+export default function FooterBar({ localeOverride }: FooterBarProps = {}) {
   const pathname = usePathname();
   const router = useRouter();
-
   const [trips, setTrips] = useState<FooterTrip[]>([]);
   const [openTripId, setOpenTripId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
 
   const segments = pathname?.split("/") || [];
-  const locale = segments[1] === "es" ? "es" : "en";
+  const pathLocale = segments[1] === "es" ? "es" : "en";
+  const locale = localeOverride ?? pathLocale;
   const t = locale === "es" ? es : en;
 
   function withLocale(path: string) {
@@ -28,86 +37,144 @@ export default function FooterBar() {
     return `/${locale}${path}`;
   }
 
-  const currentLocale = locale;
-
   function changeLanguage(newLocale: "en" | "es") {
+    const seoGuidePath = getSeoGuideAlternatePathForPath(pathname, newLocale);
+    if (seoGuidePath) {
+      router.push(seoGuidePath);
+      return;
+    }
+
     const segments = pathname.split("/");
-    segments[1] = newLocale;
-    router.push(segments.join("/"));
+    if (segments[1] === "en" || segments[1] === "es") {
+      segments[1] = newLocale;
+      router.push(segments.join("/"));
+      return;
+    }
+
+    router.push(`/${newLocale}${pathname === "/" ? "" : pathname}`);
   }
 
   useEffect(() => {
+    async function fetchTrips() {
+      setLoading(true);
+      try {
+        const res = await fetch("/api/trips");
+        if (res.ok) setTrips(await res.json());
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setLoading(false);
+      }
+    }
+
     fetchTrips();
   }, []);
-
-  async function fetchTrips() {
-    setLoading(true);
-    try {
-      const res = await fetch("/api/trips");
-      if (res.ok) {
-        setTrips(await res.json());
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  }
 
   const tripSections = (id: number) => [
     { href: `/dashboard/trip/${id}/main`, label: t.main },
     { href: `/dashboard/trip/${id}/budget`, label: t.budget },
-    
     { href: `/dashboard/trip/${id}/reservations`, label: t.reservations },
-  
     { href: `/dashboard/trip/${id}/expenses`, label: t.expenses },
   ];
-{/*
-  { href: `/dashboard/trip/${id}/itinerary`, label: t.itinerary },
-  { href: `/dashboard/trip/${id}/checklist`, label: t.checklist },
-*/}
+
+  const guideLinks =
+    locale === "es"
+      ? [
+          { slug: "cost-of-living-bali", label: "Coste de vida en Bali" },
+          {
+            slug: "budget-japan-1-month",
+            label: "Presupuesto para un mes en Japón",
+          },
+          {
+            slug: "is-1000-euro-enough-thailand",
+            label: "¿Bastan 1000 euros para Tailandia?",
+          },
+        ]
+      : [
+          { slug: "cost-of-living-bali", label: "Cost of Living in Bali" },
+          { slug: "budget-japan-1-month", label: "Japan 1 Month Budget" },
+          {
+            slug: "is-1000-euro-enough-thailand",
+            label: "Is 1000 Euro Enough for Thailand?",
+          },
+        ];
+
   return (
     <footer className="bg-black px-6 py-10 text-white">
-      <div className="max-w-7xl mx-auto grid grid-cols-1 gap-10 md:grid-cols-3">
-        {/* Branding */}
+      <div className="mx-auto grid max-w-7xl grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-4">
         <div>
           <p className="text-lg font-semibold">Tripilot</p>
           <p className="mt-2 text-sm text-zinc-200">{t.hero.subheadline}</p>
           <p className="mt-2 max-w-xs text-xs leading-6 text-zinc-400">
             {t.hero.subheadline3}
           </p>
-           <div className="mt-4 flex flex-col items-start gap-2">
-  <label className="text-sm font-medium block w-full">{t.language}:</label>
-  <select
-    value={currentLocale}
-    onChange={(e) => changeLanguage(e.target.value as "en" | "es")}
-    className="w-full max-w-[150px] rounded-full border border-zinc-600 bg-black px-3 py-2 text-sm text-white"
-  >
-    <option value="en">English</option>
-    <option value="es">Español</option>
-  </select>
-</div>
+          <div className="mt-4 flex flex-col items-start gap-2">
+            <label className="block w-full text-sm font-medium">
+              {t.language}:
+            </label>
+            <select
+              value={locale}
+              onChange={(event) =>
+                changeLanguage(event.target.value as "en" | "es")
+              }
+              className="w-full max-w-[150px] rounded-full border border-zinc-600 bg-black px-3 py-2 text-sm text-white"
+            >
+              <option value="en">English</option>
+              <option value="es">Español</option>
+            </select>
+          </div>
         </div>
-        
 
-        {/* Quick links */}
         <div>
-          <h3 className="font-semibold text-lg mb-3">{t.about}</h3>
+          <h3 className="mb-3 text-lg font-semibold">{t.about}</h3>
           <ul className="space-y-2 text-sm">
-            <li><Link href={withLocale("/about")}>{t.aboutUs}</Link></li>
-            <li><Link href={withLocale("/contact")}>{t.contact}</Link></li>
-            <li><Link href={withLocale("/privacy")}>{t.privacyPolicy}</Link></li>
-            <li><Link href={withLocale("/terms")}>{t.termsConditions}</Link></li>
+            <li>
+              <Link href={withLocale("/about")} className="hover:text-zinc-300">
+                {t.aboutUs}
+              </Link>
+            </li>
+            <li>
+              <Link href={withLocale("/contact")} className="hover:text-zinc-300">
+                {t.contact}
+              </Link>
+            </li>
+            <li>
+              <Link href={withLocale("/privacy")} className="hover:text-zinc-300">
+                {t.privacyPolicy}
+              </Link>
+            </li>
+            <li>
+              <Link href={withLocale("/terms")} className="hover:text-zinc-300">
+                {t.termsConditions}
+              </Link>
+            </li>
           </ul>
         </div>
 
-        {/* Trips */}
         <div>
-          <h3 className="font-semibold text-lg mb-3">{t.yourTrips}</h3>
+          <h3 className="mb-3 text-lg font-semibold">
+            {locale === "es" ? "Guías" : "Guides"}
+          </h3>
+          <ul className="space-y-2 text-sm">
+            {guideLinks.map((link) => (
+              <li key={link.slug}>
+                <Link
+                  href={getSeoGuidePath(locale, link.slug)}
+                  className="text-gray-300 hover:text-white"
+                >
+                  {link.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div>
+          <h3 className="mb-3 text-lg font-semibold">{t.yourTrips}</h3>
           {loading ? (
-            <p className="text-gray-300 text-sm">{t.loadingTrips}</p>
+            <p className="text-sm text-gray-300">{t.loadingTrips}</p>
           ) : trips.length === 0 ? (
-            <p className="text-gray-300 text-sm">{t.noTrips}</p>
+            <p className="text-sm text-gray-300">{t.noTrips}</p>
           ) : (
             <ul className="space-y-2 text-sm">
               {trips.map((trip) => (
@@ -118,11 +185,11 @@ export default function FooterBar() {
                     }
                     className="flex w-full items-center justify-between gap-2 text-left font-medium"
                   >
-                    {trip.name}
+                    <span className="truncate">{trip.name}</span>
                     {openTripId === trip.id ? (
-                      <ChevronUp className="h-4 w-4" />
+                      <ChevronUp className="h-4 w-4 shrink-0" />
                     ) : (
-                      <ChevronDown className="h-4 w-4" />
+                      <ChevronDown className="h-4 w-4 shrink-0" />
                     )}
                   </button>
 
@@ -132,7 +199,11 @@ export default function FooterBar() {
                         <li key={link.href}>
                           <Link
                             href={withLocale(link.href)}
-                            className={pathname === withLocale(link.href) ? "text-white underline" : "text-gray-300 hover:text-white"}
+                            className={
+                              pathname === withLocale(link.href)
+                                ? "text-white underline"
+                                : "text-gray-300 hover:text-white"
+                            }
                           >
                             {link.label}
                           </Link>
@@ -147,13 +218,10 @@ export default function FooterBar() {
         </div>
       </div>
 
-      {/* Bottom bar */}
       <div className="mt-8 border-t border-gray-800 pt-4 text-center text-sm text-zinc-500">
         <p>Version 2.0</p>
         &copy; {new Date().getFullYear()} Tripilot Ltd
       </div>
-
-      
     </footer>
   );
 }

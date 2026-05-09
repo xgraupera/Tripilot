@@ -1,0 +1,18 @@
+# *
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /en/dashboard/
+Disallow: /es/dashboard/
+Disallow: /en/profile
+Disallow: /es/profile
+Disallow: /en/login
+Disallow: /es/login
+Disallow: /en/reset-password
+Disallow: /es/reset-password
+
+# Host
+Host: https://tripilot.app
+
+# Sitemaps
+Sitemap: https://tripilot.app/sitemap.xml

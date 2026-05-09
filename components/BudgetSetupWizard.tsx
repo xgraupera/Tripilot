@@ -428,7 +428,7 @@ export default function BudgetSetupWizard({
   }
 
   return (
-    <div className="tripilot-budget-wizard fixed bottom-0 left-0 right-0 top-0 z-[2147483647] flex h-[100dvh] min-h-[100svh] w-screen items-start justify-center overflow-y-auto overscroll-contain bg-black/55 px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] backdrop-blur-sm sm:items-center sm:px-4 sm:py-8">
+    <div className="tripilot-budget-wizard fixed inset-0 z-[2147483647] flex h-[100dvh] min-h-[100svh] w-full min-w-0 items-start justify-center overflow-y-auto overflow-x-hidden overscroll-contain bg-black/75 px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] backdrop-blur-sm sm:items-center sm:px-4 sm:py-8">
       <section className="max-h-[calc(100dvh-2rem)] w-full max-w-3xl overflow-y-auto rounded-3xl border border-zinc-200 bg-white p-4 shadow-[0_24px_80px_rgba(0,0,0,0.18)] sm:max-h-[90vh] sm:p-6">
         
           <div className="mb-6 flex flex-col gap-4">

@@ -69,7 +69,13 @@ function loadGoogleMaps() {
   return googleMapsPromise;
 }
 
-export default function TripsMap({ trips }: { trips: TripMapTrip[] }) {
+export default function TripsMap({
+  trips,
+  heightClass = "h-[360px] xl:h-[400px]",
+}: {
+  trips: TripMapTrip[];
+  heightClass?: string;
+}) {
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstance = useRef<google.maps.Map | null>(null);
   const markersRef = useRef<google.maps.Marker[]>([]);
@@ -296,7 +302,9 @@ export default function TripsMap({ trips }: { trips: TripMapTrip[] }) {
   }, [mapReady, trips, router, locale, labels]);
 
   return (
-    <div className="relative h-[360px] w-full overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100 shadow-sm xl:h-[400px]">
+    <div
+      className={`relative w-full overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100 shadow-sm ${heightClass}`}
+    >
       {!process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY && (
         <div className="absolute inset-0 z-10 flex items-center justify-center p-6 text-center text-sm text-zinc-600">
           Add NEXT_PUBLIC_GOOGLE_MAPS_KEY to render the destinations map.
@@ -392,18 +400,14 @@ function clusterPopup(
 
 function clusterPoints(points: MapPoint[]) {
   const buckets: MapPoint[][] = [];
-  const threshold = points.length > 18 ? 1.4 : points.length > 8 ? 1.1 : 0.85;
+  const threshold = points.length > 18 ? 64 : points.length > 8 ? 56 : 48;
+  const zoom = 4;
 
   points.forEach((point) => {
+    const projectedPoint = projectPoint(point, zoom);
     const bucket = buckets.find((items) => {
-      const centerLat =
-        items.reduce((sum, item) => sum + item.lat, 0) / items.length;
-      const centerLng =
-        items.reduce((sum, item) => sum + item.lng, 0) / items.length;
-      return (
-        Math.abs(centerLat - point.lat) <= threshold &&
-        Math.abs(centerLng - point.lng) <= threshold
-      );
+      const center = getProjectedCenter(items, zoom);
+      return distanceBetween(center, projectedPoint) <= threshold;
     });
 
     if (bucket) {
@@ -418,6 +422,32 @@ function clusterPoints(points: MapPoint[]) {
     lat: bucket.reduce((sum, point) => sum + point.lat, 0) / bucket.length,
     lng: bucket.reduce((sum, point) => sum + point.lng, 0) / bucket.length,
   }));
+}
+
+function projectPoint(point: { lat: number; lng: number }, zoom: number) {
+  const sin = Math.sin((point.lat * Math.PI) / 180);
+  const scale = 256 * 2 ** zoom;
+  const x = ((point.lng + 180) / 360) * scale;
+  const y =
+    (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * scale;
+
+  return { x, y };
+}
+
+function getProjectedCenter(points: MapPoint[], zoom: number) {
+  const projected = points.map((point) => projectPoint(point, zoom));
+
+  return {
+    x: projected.reduce((sum, point) => sum + point.x, 0) / projected.length,
+    y: projected.reduce((sum, point) => sum + point.y, 0) / projected.length,
+  };
+}
+
+function distanceBetween(
+  first: { x: number; y: number },
+  second: { x: number; y: number }
+) {
+  return Math.hypot(first.x - second.x, first.y - second.y);
 }
 
 function clusterIcon(count: number) {

@@ -35,6 +35,7 @@ import es from "@/i18n/es.json";
 import NavBar from "@/components/NavBar";
 import { getTripInitial } from "@/lib/tripCategories";
 import { TRIP_NAME_MAX_LENGTH, trimTripName } from "@/lib/tripLimits";
+import { calculateForecast } from "@/lib/forecast/budgetForecast";
 
 type Trip = {
   id: number;
@@ -60,6 +61,8 @@ type TripStatus = "all" | "current" | "upcoming" | "past" | "risk";
 type DashboardSummary = {
   totalBudget: number;
   spentSoFar: number;
+  totalForecast: number;
+  forecastAlertCount: number;
   pendingReservations: Array<{
     id: number;
     type: string;
@@ -139,14 +142,7 @@ export default function DashboardPage() {
     if (activeFilter === "upcoming") return groupedTrips.upcoming;
     if (activeFilter === "past") return groupedTrips.past;
     if (activeFilter === "risk") {
-      return trips.filter((trip) => {
-        const summary = summaries[trip.id];
-        return (
-          summary &&
-          summary.totalBudget > 0 &&
-          summary.spentSoFar > summary.totalBudget
-        );
-      });
+      return trips.filter((trip) => isSummaryAtRisk(summaries[trip.id]));
     }
 
     return trips;
@@ -158,14 +154,7 @@ export default function DashboardPage() {
       current: groupedTrips.current.length,
       upcoming: groupedTrips.upcoming.length,
       past: groupedTrips.past.length,
-      risk: trips.filter((trip) => {
-        const summary = summaries[trip.id];
-        return (
-          summary &&
-          summary.totalBudget > 0 &&
-          summary.spentSoFar > summary.totalBudget
-        );
-      }).length,
+      risk: trips.filter((trip) => isSummaryAtRisk(summaries[trip.id])).length,
     }),
     [groupedTrips, summaries, trips]
   );
@@ -211,8 +200,29 @@ export default function DashboardPage() {
 
       const entries = await Promise.all(
         list.map(async (trip) => {
-          const tripRes = await fetch(`/api/trips/${trip.id}`);
+          const [tripRes, budgetRes] = await Promise.all([
+            fetch(`/api/trips/${trip.id}`),
+            fetch(`/api/budget?tripId=${trip.id}`),
+          ]);
           const tripData = tripRes.ok ? await tripRes.json() : {};
+          const budgetData = budgetRes.ok ? await budgetRes.json() : [];
+          const timing = getTripForecastTiming(trip, today);
+          const forecast = Array.isArray(budgetData)
+            ? calculateForecast({
+                totalDays: timing.totalDays,
+                daysElapsed: timing.daysElapsed,
+                budgets: budgetData.map((item: any) => ({
+                  category: item.category,
+                  budget: Number(item.budget) || 0,
+                  spent: Number(item.spent) || 0,
+                  planned: Number(item.plannedReservations) || 0,
+                  reservations: Array.isArray(item.reservationList)
+                    ? item.reservationList
+                    : [],
+                  type: item.type || "mixed",
+                })),
+              })
+            : null;
           let pendingReservations: DashboardSummary["pendingReservations"] = [];
           let recentExpenses: DashboardSummary["recentExpenses"] = [];
 
@@ -252,8 +262,11 @@ export default function DashboardPage() {
           return [
             trip.id,
             {
-              totalBudget: Number(tripData.totalBudget) || 0,
+              totalBudget:
+                Number(tripData.totalBudget) || forecast?.totalBudget || 0,
               spentSoFar: Number(tripData.spentSoFar) || 0,
+              totalForecast: forecast?.totalForecast || 0,
+              forecastAlertCount: forecast?.alerts.length || 0,
               pendingReservations,
               recentExpenses,
             },
@@ -517,7 +530,7 @@ export default function DashboardPage() {
                       }
                     />
 
-                    <DashboardMapSection copy={copy} trips={filteredTrips} />
+                    <DashboardMapSection copy={copy} trips={filteredTrips} compact />
                   </div>
                   )}
 
@@ -913,9 +926,11 @@ function PremiumEmptyState({
 function DashboardMapSection({
   copy,
   trips,
+  compact = false,
 }: {
   copy: typeof es.dashboardPage;
   trips: Trip[];
+  compact?: boolean;
 }) {
   return (
     <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
@@ -926,7 +941,10 @@ function DashboardMapSection({
         </div>
         <MapPin className="h-5 w-5 text-black" />
       </div>
-      <TripsMap trips={trips} />
+      <TripsMap
+        trips={trips}
+        heightClass={compact ? "h-[420px] xl:h-[460px]" : undefined}
+      />
     </section>
   );
 }
@@ -1371,6 +1389,43 @@ function filterEmpty(filter: TripStatus, copy: typeof es.dashboardPage) {
   if (filter === "past") return copy.noPastTrips;
   if (filter === "risk") return copy.noRiskTrips;
   return copy.empty;
+}
+
+function isSummaryAtRisk(summary?: DashboardSummary) {
+  if (!summary) return false;
+  if (summary.forecastAlertCount > 0) return true;
+  if (summary.totalBudget <= 0) return false;
+
+  return (
+    summary.spentSoFar > summary.totalBudget ||
+    summary.totalForecast > summary.totalBudget
+  );
+}
+
+function getTripForecastTiming(trip: Trip, today: Date) {
+  const fallbackDays = Math.max(1, Number(trip.durationDays) || 1);
+  const start = normalizeDate(trip.startDate);
+  const end = normalizeDate(trip.endDate);
+
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    return { totalDays: fallbackDays, daysElapsed: Math.min(1, fallbackDays) };
+  }
+
+  const totalDays = Math.max(
+    1,
+    Math.ceil((end.getTime() - start.getTime()) / 86_400_000) + 1
+  );
+
+  if (today <= start) return { totalDays, daysElapsed: 0 };
+  if (today >= end) return { totalDays, daysElapsed: totalDays };
+
+  return {
+    totalDays,
+    daysElapsed: Math.max(
+      1,
+      Math.ceil((today.getTime() - start.getTime()) / 86_400_000) + 1
+    ),
+  };
 }
 
 function formatDateRange(trip: Trip, locale: string) {
