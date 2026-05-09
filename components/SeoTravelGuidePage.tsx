@@ -211,7 +211,7 @@ export default function SeoTravelGuidePage({
 
   return (
     <>
-      <main className="min-h-screen bg-zinc-50 text-black">
+      <main className="tripilot-landing min-h-screen bg-black text-black">
         <header className="border-b border-black bg-black text-white">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-6 py-5 md:px-10 lg:px-12">
             <Link href={homeHref} className="flex items-center gap-3 py-3">
@@ -292,7 +292,7 @@ export default function SeoTravelGuidePage({
           </div>
         </section>
 
-        <section className="px-5 py-14 md:px-10">
+        <section className="bg-zinc-50 px-5 py-14 md:px-10">
           <div className="mx-auto grid max-w-7xl gap-8 lg:grid-cols-[0.8fr_1.2fr]">
             <div>
               <p className="mb-3 text-sm font-semibold uppercase tracking-[0.2em] text-zinc-500">
@@ -396,7 +396,7 @@ export default function SeoTravelGuidePage({
           </div>
         </section>
 
-        <section className="px-5 py-14 md:px-10">
+        <section className="bg-zinc-50 px-5 py-14 md:px-10">
           <div className="mx-auto grid max-w-7xl gap-6 lg:grid-cols-[1fr_1fr]">
             <article className="rounded-3xl border border-zinc-200 bg-white p-7 shadow-sm">
               <Gauge className="mb-5 h-6 w-6" />
@@ -449,7 +449,7 @@ export default function SeoTravelGuidePage({
           </div>
         </section>
 
-        <section className="px-5 py-14 md:px-10">
+        <section className="bg-zinc-50 px-5 py-14 md:px-10">
           <div className="mx-auto max-w-7xl">
             <h2 className="text-2xl font-extrabold">{copy.relatedTitle}</h2>
             <div className="mt-5 grid gap-4 md:grid-cols-2">
