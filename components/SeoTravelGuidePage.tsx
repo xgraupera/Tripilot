@@ -480,6 +480,8 @@ export default function SeoTravelGuidePage({
   );
   const homeHref = locale === "es" ? "/es" : "/en";
   const loginHref = locale === "es" ? "/es/login" : "/en/login";
+  const alternateLocale = locale === "es" ? "en" : "es";
+  const alternateHref = getSeoGuidePath(alternateLocale, guide.slug);
 
   function updateCost(index: number, value: number) {
     setValues((current) =>
@@ -517,6 +519,21 @@ export default function SeoTravelGuidePage({
               <Link
                 href={loginHref}
                 className="rounded-full bg-white px-4 py-2 text-black transition hover:bg-zinc-200"
+              >
+                {labels.loginButton}
+              </Link>
+            </nav>
+
+            <nav className="ml-auto flex shrink-0 items-center gap-2 text-xs font-semibold text-zinc-200 md:hidden">
+              <Link
+                href={alternateHref}
+                className="inline-flex h-10 min-w-10 items-center justify-center rounded-full border border-white/15 px-3 transition hover:bg-white/10 hover:text-white"
+              >
+                {alternateLocale.toUpperCase()}
+              </Link>
+              <Link
+                href={loginHref}
+                className="inline-flex h-10 items-center justify-center rounded-full bg-white px-4 font-bold text-black transition hover:bg-zinc-200"
               >
                 {labels.loginButton}
               </Link>

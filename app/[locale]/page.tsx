@@ -1191,7 +1191,7 @@ export default function HomePage() {
 
       <main className="tripilot-landing -mt-[env(safe-area-inset-top)] min-h-screen bg-black pt-[env(safe-area-inset-top)] text-black">
         <section className="border-b border-black bg-black text-white">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-5 md:px-10 lg:px-12">
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-6 py-5 md:px-10 lg:px-12">
             <Link href={`/${locale}`} className="flex items-center gap-3 py-3">
               <Image
                 src="/icon.png"
@@ -1232,28 +1232,16 @@ export default function HomePage() {
               </Link>
             </nav>
 
-            <nav className="grid w-full grid-cols-4 gap-2 text-center text-xs font-semibold text-zinc-200 md:hidden">
-              <Link
-                href={withLocale("/about")}
-                className="flex min-h-11 items-center justify-center rounded-full border border-white/10 px-2 transition hover:bg-white/10 hover:text-white"
-              >
-                {t.aboutUs}
-              </Link>
-              <Link
-                href={withLocale("/contact")}
-                className="flex min-h-11 items-center justify-center rounded-full border border-white/10 px-2 transition hover:bg-white/10 hover:text-white"
-              >
-                {t.contact}
-              </Link>
+            <nav className="ml-auto flex shrink-0 items-center gap-2 text-xs font-semibold text-zinc-200 md:hidden">
               <Link
                 href={`/${locale === "es" ? "en" : "es"}`}
-                className="flex min-h-11 items-center justify-center rounded-full border border-white/15 px-2 transition hover:bg-white/10 hover:text-white"
+                className="inline-flex h-10 min-w-10 items-center justify-center rounded-full border border-white/15 px-3 transition hover:bg-white/10 hover:text-white"
               >
                 {locale === "es" ? "EN" : "ES"}
               </Link>
               <Link
                 href={withLocale("/login")}
-                className="flex min-h-11 items-center justify-center rounded-full bg-white px-2 font-bold text-black transition hover:bg-zinc-200"
+                className="inline-flex h-10 items-center justify-center rounded-full bg-white px-4 font-bold text-black transition hover:bg-zinc-200"
               >
                 {t.auth.loginButton}
               </Link>

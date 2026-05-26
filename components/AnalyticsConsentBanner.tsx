@@ -30,7 +30,7 @@ export default function AnalyticsConsentBanner() {
   if (consent !== null) return null;
 
   return (
-    <div className="fixed inset-x-3 bottom-3 z-[100] rounded-2xl border border-zinc-200 bg-white p-3 shadow-2xl sm:inset-x-auto sm:left-1/2 sm:w-[min(92vw,640px)] sm:-translate-x-1/2">
+    <div className="fixed inset-x-3 bottom-3 z-[100] rounded-2xl border border-zinc-200 bg-white p-3 sm:inset-x-auto sm:left-1/2 sm:w-[min(92vw,640px)] sm:-translate-x-1/2">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <Link
           href={`/${locale}/privacy`}

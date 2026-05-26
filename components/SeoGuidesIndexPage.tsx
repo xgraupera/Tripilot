@@ -2,7 +2,11 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, Calculator, MapPin, Search } from "lucide-react";
 import { seoGuideEntries } from "@/lib/seoGuides";
-import { getSeoGuidePath, type SeoLocale } from "@/lib/seoGuideRoutes";
+import {
+  getGuidesIndexPath,
+  getSeoGuidePath,
+  type SeoLocale,
+} from "@/lib/seoGuideRoutes";
 
 const guideGroups = [
   {
@@ -101,9 +105,11 @@ function getGuideCard(locale: SeoLocale, slug: string) {
 export default function SeoGuidesIndexPage({ locale }: { locale: SeoLocale }) {
   const labels = copy[locale];
   const homeHref = `/${locale}`;
+  const alternateLocale = locale === "es" ? "en" : "es";
+  const alternateHref = getGuidesIndexPath(alternateLocale);
 
   return (
-    <main className="min-h-screen bg-zinc-50 text-black">
+    <main className="min-h-screen bg-black text-black">
       <header className="border-b border-black bg-black text-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-6 py-5 md:px-10 lg:px-12">
           <Link href={homeHref} className="flex items-center gap-3 py-3">
@@ -129,6 +135,21 @@ export default function SeoGuidesIndexPage({ locale }: { locale: SeoLocale }) {
             <Link
               href={`${homeHref}/login`}
               className="rounded-full bg-white px-4 py-2 text-black transition hover:bg-zinc-200"
+            >
+              {labels.login}
+            </Link>
+          </nav>
+
+          <nav className="ml-auto flex shrink-0 items-center gap-2 text-xs font-semibold text-zinc-200 md:hidden">
+            <Link
+              href={alternateHref}
+              className="inline-flex h-10 min-w-10 items-center justify-center rounded-full border border-white/15 px-3 transition hover:bg-white/10 hover:text-white"
+            >
+              {alternateLocale.toUpperCase()}
+            </Link>
+            <Link
+              href={`${homeHref}/login`}
+              className="inline-flex h-10 items-center justify-center rounded-full bg-white px-4 font-bold text-black transition hover:bg-zinc-200"
             >
               {labels.login}
             </Link>
@@ -163,7 +184,7 @@ export default function SeoGuidesIndexPage({ locale }: { locale: SeoLocale }) {
         </div>
       </section>
 
-      <section className="px-6 py-14 md:px-10">
+      <section className="bg-zinc-50 px-6 py-14 md:px-10">
         <div className="mx-auto grid max-w-7xl gap-10">
           {guideGroups.map((group) => {
             const Icon = group.icon;

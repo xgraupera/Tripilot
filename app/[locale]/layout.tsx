@@ -26,7 +26,7 @@ export default async function LocaleLayout({
           min-w-0
           flex-1
           overflow-x-hidden
-          bg-zinc-50
+          bg-black
           pt-[env(safe-area-inset-top)]
           pb-[env(safe-area-inset-bottom)]
           pb-20
