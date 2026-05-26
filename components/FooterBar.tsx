@@ -7,6 +7,7 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 import en from "@/i18n/en.json";
 import es from "@/i18n/es.json";
 import {
+  getGuidesIndexPath,
   getSeoGuideAlternatePathForPath,
   getSeoGuidePath,
 } from "@/lib/seoGuideRoutes";
@@ -14,6 +15,12 @@ import {
 type FooterTrip = {
   id: number;
   name: string;
+};
+
+type FooterGuideLink = {
+  slug?: string;
+  href?: string;
+  label: string;
 };
 
 type FooterBarProps = {
@@ -77,25 +84,33 @@ export default function FooterBar({ localeOverride }: FooterBarProps = {}) {
     { href: `/dashboard/trip/${id}/expenses`, label: t.expenses },
   ];
 
-  const guideLinks =
+  const guideLinks: FooterGuideLink[] =
     locale === "es"
       ? [
           { slug: "cost-of-living-bali", label: "Coste de vida en Bali" },
           {
-            slug: "budget-japan-1-month",
-            label: "Presupuesto para un mes en Japón",
+            slug: "budget-thailand-1-month",
+            label: "Presupuesto para 1 mes en Tailandia",
           },
           {
-            slug: "is-1000-euro-enough-thailand",
-            label: "¿Bastan 1000 euros para Tailandia?",
+            slug: "is-japan-expensive",
+            label: "¿Japón es caro?",
+          },
+          {
+            href: getGuidesIndexPath("es"),
+            label: "Todas las guías",
           },
         ]
       : [
           { slug: "cost-of-living-bali", label: "Cost of Living in Bali" },
-          { slug: "budget-japan-1-month", label: "Japan 1 Month Budget" },
           {
-            slug: "is-1000-euro-enough-thailand",
-            label: "Is 1000 Euro Enough for Thailand?",
+            slug: "budget-thailand-1-month",
+            label: "Thailand 1 Month Budget",
+          },
+          { slug: "is-japan-expensive", label: "Is Japan Expensive?" },
+          {
+            href: getGuidesIndexPath("en"),
+            label: "All guides",
           },
         ];
 
@@ -157,10 +172,18 @@ export default function FooterBar({ localeOverride }: FooterBarProps = {}) {
           </h3>
           <ul className="space-y-2 text-sm">
             {guideLinks.map((link) => (
-              <li key={link.slug}>
+              <li key={link.href ?? link.slug}>
                 <Link
-                  href={getSeoGuidePath(locale, link.slug)}
-                  className="text-gray-300 hover:text-white"
+                  href={
+                    link.href
+                      ? link.href
+                      : getSeoGuidePath(locale, link.slug ?? "")
+                  }
+                  className={
+                    link.href
+                      ? "font-semibold text-white underline decoration-zinc-500 underline-offset-4 hover:text-zinc-300"
+                      : "text-gray-300 hover:text-white"
+                  }
                 >
                   {link.label}
                 </Link>
@@ -219,7 +242,7 @@ export default function FooterBar({ localeOverride }: FooterBarProps = {}) {
       </div>
 
       <div className="mt-8 border-t border-gray-800 pt-4 text-center text-sm text-zinc-500">
-        <p>Version 2.0</p>
+        <p>{t.version} 2.1</p>
         &copy; {new Date().getFullYear()} Tripilot Ltd
       </div>
     </footer>

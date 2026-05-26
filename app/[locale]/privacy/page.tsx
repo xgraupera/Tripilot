@@ -3,6 +3,7 @@
 import { useParams } from "next/navigation";
 import { ShieldCheck } from "lucide-react";
 import PublicPageFrame from "@/components/PublicPageFrame";
+import AnalyticsPreferences from "@/components/AnalyticsPreferences";
 import en from "@/i18n/en.json";
 import es from "@/i18n/es.json";
 
@@ -43,6 +44,7 @@ export default function PrivacyPolicyPage() {
             </p>
           </section>
         ))}
+        <AnalyticsPreferences copy={copy.analyticsPreferences} />
       </div>
     </PublicPageFrame>
   );

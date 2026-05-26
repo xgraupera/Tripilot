@@ -90,7 +90,7 @@ export default function TripsMap({
     () =>
       locale === "es"
         ? {
-            days: "dias",
+            days: "días",
             travelers: "viajeros",
             open: "Abrir viaje",
             clusterTitle: "viajes",

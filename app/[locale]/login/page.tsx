@@ -7,6 +7,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { SessionProvider } from "next-auth/react";
 import en from "@/i18n/en.json";
 import es from "@/i18n/es.json";
+import { identifyUser, trackEvent } from "@/lib/analytics";
 
 type AuthMode = "login" | "register" | "recover";
 
@@ -81,10 +82,17 @@ function LoginContent() {
       return false;
     }
 
-    const session = await getSession();
+    let session = await getSession();
     if (!session?.user) {
       await new Promise((resolve) => setTimeout(resolve, 250));
+      session = await getSession();
     }
+
+    const userEmail = session?.user?.email;
+    if (userEmail) {
+      identifyUser(userEmail, { locale, source: "credentials_login" });
+    }
+    trackEvent("user_logged_in", { locale, source: "credentials" });
 
     setMessageType("ok");
     setMessage(copy.messages.loginSuccess);
@@ -113,6 +121,11 @@ function LoginContent() {
       }
 
       if (mode === "register") {
+        trackEvent("signup_clicked", {
+          locale,
+          source: "register_form_submit",
+        });
+
         if (password !== confirmPassword) {
           setMessageType("error");
           setMessage(copy.messages.passwordMismatch);
@@ -132,6 +145,11 @@ function LoginContent() {
           return;
         }
 
+        identifyUser(email.trim(), { locale, source: "register_form_submit" });
+        trackEvent("signup_completed", {
+          locale,
+          source: "register_form_submit",
+        });
         await loginUser();
         return;
       }
@@ -281,7 +299,13 @@ function LoginContent() {
                     {copy.noAccount}{" "}
                     <button
                       type="button"
-                      onClick={() => setModeAndClear("register")}
+                      onClick={() => {
+                        trackEvent("signup_clicked", {
+                          locale,
+                          source: "login_switch_to_register",
+                        });
+                        setModeAndClear("register");
+                      }}
                       className="font-semibold text-black underline-offset-4 hover:underline"
                     >
                       {copy.signUpLink}

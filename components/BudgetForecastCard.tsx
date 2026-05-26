@@ -86,12 +86,12 @@ function formatAlert(alert: ForecastAlert, locale: "en" | "es") {
       case "missing_budget":
         return {
           title: `${category}: falta presupuesto`,
-          description: `Hay costes previstos por ${values.forecast}, pero esta categoria no tiene presupuesto asignado.`,
+          description: `Hay costes previstos por ${values.forecast}, pero esta categoría no tiene presupuesto asignado.`,
         };
       case "reservations_over_budget":
         return {
           title: `${category}: reservas por encima del presupuesto`,
-          description: `Las reservas y gastos vinculados suman ${values.reservations} frente a un presupuesto de ${values.budget}. Con los gastos registrados, el forecast queda en ${values.forecast}, ${values.amount} por encima del limite.`,
+          description: `Las reservas y gastos vinculados suman ${values.reservations} frente a un presupuesto de ${values.budget}. Con los gastos registrados, el forecast queda en ${values.forecast}, ${values.amount} por encima del límite.`,
         };
       case "fixed_spent_over_budget":
         return {
@@ -101,12 +101,12 @@ function formatAlert(alert: ForecastAlert, locale: "en" | "es") {
       case "variable_pace_over_budget":
         return {
           title: `${category}: ritmo de gasto alto`,
-          description: `Con ${alert.daysElapsed} dias registrados, llevas ${values.spent}. Si sigues igual, el forecast acabara en ${values.forecast}, ${values.amount} por encima del presupuesto.`,
+          description: `Con ${alert.daysElapsed} días registrados, llevas ${values.spent}. Si sigues igual, el forecast acabará en ${values.forecast}, ${values.amount} por encima del presupuesto.`,
         };
       case "mixed_pace_over_budget":
         return {
           title: `${category}: reservas + ritmo diario en riesgo`,
-          description: `Reservas por ${values.reservations} mas gasto diario proyectado de ${values.variable} dan un forecast de ${values.forecast}, ${values.amount} por encima del presupuesto.`,
+          description: `Reservas por ${values.reservations} más gasto diario proyectado de ${values.variable} dan un forecast de ${values.forecast}, ${values.amount} por encima del presupuesto.`,
         };
     }
   }

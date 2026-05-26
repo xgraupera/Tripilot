@@ -17,7 +17,7 @@ export default function RouteError({
     locale === "es"
       ? {
           title: "Algo no ha cargado bien",
-          body: "Hemos registrado el error para revisarlo. Puedes intentarlo de nuevo sin perder la sesion.",
+          body: "Hemos registrado el error para revisarlo. Puedes intentarlo de nuevo sin perder la sesión.",
           retry: "Reintentar",
           dashboard: "Ir al dashboard",
         }

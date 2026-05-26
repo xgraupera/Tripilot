@@ -12,7 +12,7 @@ const AI_TIMEOUT_MS = 40_000;
 const CACHE_TTL_MS = 30 * 60 * 1000;
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 const RATE_LIMIT_MAX_CALLS = 8;
-const BUDGET_SETUP_VERSION = 11;
+const BUDGET_SETUP_VERSION = 12;
 
 const globalForAi = globalThis as unknown as {
   tripilotBudgetSetupCache?: Map<string, { expiresAt: number; value: BudgetSetupResponse }>;
@@ -204,6 +204,19 @@ const EUROPE_SIGNALS = [
   "londres",
 ];
 
+const THAILAND_SIGNALS = [
+  "bangkok",
+  "thailand",
+  "tailandia",
+  "phuket",
+  "chiang mai",
+  "krung thep",
+  "krungthep",
+  "\u0e01\u0e23\u0e38\u0e07\u0e40\u0e17\u0e1e",
+  "\u0e1b\u0e23\u0e30\u0e40\u0e17\u0e28\u0e44\u0e17\u0e22",
+  "\u0e44\u0e17\u0e22",
+];
+
 const ASIA_SIGNALS = [
   "asia",
   "tokyo",
@@ -212,13 +225,9 @@ const ASIA_SIGNALS = [
   "japon",
   "osaka",
   "kyoto",
-  "bangkok",
-  "thailand",
-  "tailandia",
-  "phuket",
-  "chiang mai",
   "singapore",
   "singapur",
+  ...THAILAND_SIGNALS,
 ];
 
 function detectZone(value = "") {
@@ -511,6 +520,7 @@ function getMinimumRecommendedBudget(
 
 function getDestinationProfile(destination = "") {
   const value = normalizePlaceText(destination);
+  const isThailand = THAILAND_SIGNALS.some((signal) => value.includes(signal));
   const premium =
     value.includes("tokyo") ||
     value.includes("tokio") ||
@@ -525,21 +535,14 @@ function getDestinationProfile(destination = "") {
     value.includes("singapur");
   const longHaul =
     premium ||
-    value.includes("bangkok") ||
-    value.includes("thailand") ||
-    value.includes("tailandia") ||
-    value.includes("phuket") ||
-    value.includes("chiang mai") ||
+    isThailand ||
     value.includes("mexico") ||
     value.includes("japan") ||
     value.includes("japon") ||
     value.includes("asia") ||
     value.includes("america");
   const budget =
-    value.includes("bangkok") ||
-    value.includes("thailand") ||
-    value.includes("tailandia") ||
-    value.includes("phuket") ||
+    isThailand ||
     value.includes("mexico") ||
     value.includes("porto") ||
     value.includes("lisbon");
@@ -692,9 +695,13 @@ function lowBudgetWarning(input: BudgetSetupInput, recommendedBudget: number) {
 
 function buildFallbackBudget(input: BudgetSetupInput): BudgetSetupResponse {
   const isSpanish = input.locale === "es";
-  const estimates = buildCategoryEstimate(input);
   const route = getRouteContext(input);
   const routeContext = buildLocalRouteContext(input);
+  const estimates = enforceRouteCategoryRules(
+    buildCategoryEstimate(input),
+    input,
+    routeContext
+  );
   const destinationQuality = buildLocalDestinationQuality(input);
   const safetyMultiplier = route.intraEurope && input.durationDays <= 3 ? 1.04 : 1.08;
   const recommendedBudget = Math.ceil(
@@ -704,9 +711,7 @@ function buildFallbackBudget(input: BudgetSetupInput): BudgetSetupResponse {
   ) * 50;
   const categories = scaleToTotal(estimates, recommendedBudget).map((item) => ({
     ...item,
-    reason: isSpanish
-      ? "Estimacion ajustada a los dias, viajeros y destino del viaje."
-      : "Estimate adjusted to the trip days, travelers, and destination.",
+    reason: "",
   }));
 
   const dailyPerPerson =
@@ -819,15 +824,11 @@ function normalizeRouteContext(
     "long_haul",
     "unknown",
   ];
-  const originRegion =
-    typeof data?.originRegion === "string" && data.originRegion.trim()
-      ? data.originRegion.trim().slice(0, 80)
-      : fallback.originRegion;
-  const destinationRegion =
-    typeof data?.destinationRegion === "string" &&
-    data.destinationRegion.trim()
-      ? data.destinationRegion.trim().slice(0, 80)
-      : fallback.destinationRegion;
+  const originRegion = normalizeAiRegion(data?.originRegion, fallback.originRegion);
+  const destinationRegion = normalizeAiRegion(
+    data?.destinationRegion,
+    fallback.destinationRegion
+  );
   const sameAiRegion =
     originRegion.trim().length > 0 &&
     destinationRegion.trim().length > 0 &&
@@ -835,10 +836,14 @@ function normalizeRouteContext(
   const parsedRelation = relations.includes(data?.relation)
     ? (data.relation as RouteRelation)
     : fallback.relation;
-  const relation =
-    sameAiRegion && parsedRelation === "long_haul"
-      ? "same_region"
+  const relationCandidate =
+    parsedRelation === "unknown" && fallback.relation !== "unknown"
+      ? fallback.relation
       : parsedRelation;
+  const relation =
+    sameAiRegion && relationCandidate === "long_haul"
+      ? "same_region"
+      : relationCandidate;
   const isDomestic = relation === "domestic";
   const hasAiEconomicArea = typeof data?.sameEconomicArea === "boolean";
   const sameEconomicArea = fallback.sameEconomicArea || isDomestic
@@ -885,6 +890,17 @@ function normalizeRouteContext(
         ? data.note.trim().slice(0, 220)
         : fallback.note,
   };
+}
+
+function normalizeAiRegion(value: unknown, fallback: string) {
+  if (typeof value !== "string" || !value.trim()) return fallback;
+
+  const region = value.trim().slice(0, 80);
+  if (region.toLowerCase() === "unknown" && fallback !== "unknown") {
+    return fallback;
+  }
+
+  return region;
 }
 
 function normalizeDestinationQuality(

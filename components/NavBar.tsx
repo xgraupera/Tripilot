@@ -44,7 +44,7 @@ export default function NavBar({ tripId }: NavBarProps) {
     return `/${locale}${path}`;
   }
 
-  const tripLinks: NavItem[] = tripId
+  const primaryTripLinks: NavItem[] = tripId
     ? [
         {
           href: withLocale(`/dashboard/trip/${tripId}/main`),
@@ -56,6 +56,11 @@ export default function NavBar({ tripId }: NavBarProps) {
           label: t.budget,
           icon: WalletCards,
         },
+      ]
+    : [];
+
+  const secondaryTripLinks: NavItem[] = tripId
+    ? [
         {
           href: withLocale(`/dashboard/trip/${tripId}/reservations`),
           label: t.reservations,
@@ -69,7 +74,7 @@ export default function NavBar({ tripId }: NavBarProps) {
       ]
     : [];
 
-  const secondaryTripLinks: NavItem[] = [];
+  const desktopTripLinks = [...primaryTripLinks, ...secondaryTripLinks];
 
   const userLabel =
     session?.user?.name || session?.user?.email?.split("@")[0] || t.profile;
@@ -104,9 +109,9 @@ export default function NavBar({ tripId }: NavBarProps) {
             </div>
           </Link>
 
-          {tripLinks.length > 0 && (
+          {desktopTripLinks.length > 0 && (
             <div className="mx-auto hidden items-center gap-1 rounded-full bg-zinc-100 p-1 md:flex">
-              {tripLinks.map((link) => (
+              {desktopTripLinks.map((link) => (
                 <NavPill
                   key={link.href}
                   item={link}
@@ -181,10 +186,10 @@ export default function NavBar({ tripId }: NavBarProps) {
         </div>
       </nav>
 
-      {tripLinks.length > 0 && (
+      {primaryTripLinks.length > 0 && (
         <nav className="fixed bottom-4 left-4 right-4 z-50 pb-[env(safe-area-inset-bottom)] md:hidden">
-          <div className="mx-auto grid max-w-md grid-cols-5 items-center gap-1 rounded-3xl border border-zinc-200 bg-white p-2 text-black [box-shadow:none]">
-            {tripLinks.map((link) => (
+          <div className="mx-auto grid max-w-md grid-cols-3 items-center gap-1 rounded-3xl border border-zinc-200 bg-white p-2 text-black [box-shadow:none]">
+            {primaryTripLinks.map((link) => (
               <MobileNavItem
                 key={link.href}
                 item={link}

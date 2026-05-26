@@ -27,11 +27,12 @@ export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const tripId = Number(searchParams.get("tripId"));
-    const { trip, error } = await verifyTripOwnership(tripId);
-if (error) return error;
 
     if (!tripId || isNaN(tripId))
       return NextResponse.json({ error: "Missing or invalid tripId" }, { status: 400 });
+
+    const { error } = await verifyTripOwnership(tripId);
+    if (error) return error;
 
     const checklist = await prisma.checklist.findMany({
       where: { tripId: tripId },
@@ -62,8 +63,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Invalid data format" }, { status: 400 });
     }
 
+    const { trip, error } = await verifyTripOwnership(Number(tripId));
+    if (error) return error;
+
     // Eliminar checklist previa para ese viaje
-    await prisma.checklist.deleteMany({ where: { tripId: Number(tripId) } });
+    await prisma.checklist.deleteMany({ where: { tripId: trip.id } });
 
     // Crear nuevas filas una por una
     const createdItems = await Promise.all(
@@ -71,7 +75,7 @@ export async function POST(req: Request) {
         if (!item.task?.trim()) return null; // evitar crear tareas vacías
         return prisma.checklist.create({
           data: {
-            tripId: Number(tripId),
+            tripId: trip.id,
             category: item.category || "Uncategorized",
             task: item.task || "",
             notes: item.notes || "",

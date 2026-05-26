@@ -7,7 +7,6 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { SessionProvider } from "next-auth/react";
 import {
   CalendarDays,
-  MapPin,
   ReceiptText,
   Save,
   TicketCheck,
@@ -20,6 +19,7 @@ import { showToast } from "@/components/ui/feedback";
 import en from "@/i18n/en.json";
 import es from "@/i18n/es.json";
 import { TRIP_NAME_MAX_LENGTH } from "@/lib/tripLimits";
+import { trackEvent } from "@/lib/analytics";
 
 type Trip = {
   id: number;
@@ -209,6 +209,14 @@ function TripMainContent() {
         }),
       });
 
+      if (res.ok) {
+        trackEvent("trip_updated", {
+          locale,
+          trip_id: draft.id,
+          travelers: draft.travelers,
+          duration_days: draft.durationDays,
+        });
+      }
       setMessage(res.ok ? t.success.tripUpdated : t.errors.tripSave);
     } catch {
       setMessage(t.errors.network);

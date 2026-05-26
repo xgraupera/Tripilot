@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Bot, Info, Loader2, WalletCards } from "lucide-react";
 import en from "@/i18n/en.json";
 import es from "@/i18n/es.json";
+import { trackEvent } from "@/lib/analytics";
 
 type BudgetCategory = {
   key: string;
@@ -33,6 +34,17 @@ type AiState = {
   warnings: string[];
 };
 
+type RouteContextSuggestion = {
+  relation?: string;
+  originRegion?: string;
+  destinationRegion?: string;
+  sameEconomicArea?: boolean;
+  requiresSim?: boolean;
+  requiresDocumentationBudget?: boolean;
+  requiresHealthBudget?: boolean;
+  note?: string;
+};
+
 type BudgetSetupData = {
   source?: "ai" | "fallback";
   fit?: "fits" | "tight" | "unrealistic";
@@ -42,10 +54,18 @@ type BudgetSetupData = {
   targetBudget?: number;
   categories?: Array<{ category: string; amount: number; reason?: string }>;
   warnings?: string[];
+  routeContext?: RouteContextSuggestion;
+  destinationQuality?: {
+    isPlausibleDestination?: boolean;
+    confidence?: number;
+    note?: string;
+  };
   errorCode?: "invalid_destination";
 };
 
-const AI_BUDGET_CACHE_VERSION = 11;
+type ComfortLevel = "lean" | "standard" | "comfort";
+
+const AI_BUDGET_CACHE_VERSION = 13;
 
 const BUDGET_CATEGORIES: BudgetCategory[] = [
   { key: "Flights", type: "fixed", group: "main" },
@@ -81,6 +101,12 @@ export default function BudgetSetupWizard({
   const [setupTargetBudget, setSetupTargetBudget] = useState(() =>
     targetBudget && targetBudget > 0 ? String(Math.round(targetBudget)) : ""
   );
+  const [comfortLevel, setComfortLevel] = useState<ComfortLevel>("standard");
+  const [categoryReasons, setCategoryReasons] = useState<Record<string, string>>({});
+  const [lastAiProposal, setLastAiProposal] = useState<BudgetSetupData | null>(
+    null
+  );
+  const [showReview, setShowReview] = useState(false);
   const aiRequested = useRef(false);
   const [values, setValues] = useState<Record<string, number>>(() =>
     BUDGET_CATEGORIES.reduce(
@@ -91,6 +117,19 @@ export default function BudgetSetupWizard({
       {}
     )
   );
+
+  useEffect(() => {
+    const previousBodyOverflow = document.body.style.overflow;
+    const previousHtmlOverflow = document.documentElement.style.overflow;
+
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow = previousBodyOverflow;
+      document.documentElement.style.overflow = previousHtmlOverflow;
+    };
+  }, []);
 
   async function requestAiBudget(target: number, forceRefresh = false) {
     if (!target || target <= 0) {
@@ -111,6 +150,8 @@ export default function BudgetSetupWizard({
       locale,
       travelers: travelers || 1,
       durationDays: durationDays || 1,
+      comfortLevel,
+      travelStyle: "balanced",
       hasDestinationCoordinates:
         typeof destinationLatitude === "number" &&
         Number.isFinite(destinationLatitude) &&
@@ -219,6 +260,7 @@ export default function BudgetSetupWizard({
     tripName,
     origin,
     locale,
+    comfortLevel,
   ]);
 
   const activeTargetBudget = Number(setupTargetBudget) || 0;
@@ -261,11 +303,7 @@ export default function BudgetSetupWizard({
       destination.includes("singapore") ||
       destination.includes("singapur");
     const longHaulBudgetDestination =
-      destination.includes("bangkok") ||
-      destination.includes("thailand") ||
-      destination.includes("tailandia") ||
-      destination.includes("phuket") ||
-      destination.includes("chiang mai") ||
+      THAILAND_SIGNALS.some((signal) => destination.includes(signal)) ||
       destination.includes("mexico");
     const longHaulDestination =
       expensive ||
@@ -311,7 +349,11 @@ export default function BudgetSetupWizard({
         dailyBase * people * days * 0.1
       ),
     };
-    const baseTotal = Object.values(base).reduce((sum, value) => sum + value, 0);
+    const comfortFactor =
+      comfortLevel === "comfort" ? 1.18 : comfortLevel === "lean" ? 0.86 : 1;
+    const baseTotal =
+      Object.values(base).reduce((sum, value) => sum + value, 0) *
+      comfortFactor;
     const recommendedBudget =
       Math.ceil((baseTotal * (intraEurope && days <= 3 ? 1.04 : 1.08)) / 50) *
       50;
@@ -344,7 +386,7 @@ export default function BudgetSetupWizard({
       fit,
       summary:
         locale === "es"
-          ? `Tripilot ha preparado una propuesta local de ${formatCurrency(recommendedBudget)} usando origen, destino, dias y viajeros.`
+          ? `Tripilot ha preparado una propuesta local de ${formatCurrency(recommendedBudget)} usando origen, destino, días y viajeros.`
           : `Tripilot prepared a local proposal of ${formatCurrency(recommendedBudget)} using origin, destination, days, and travelers.`,
       recommendedBudget,
       targetBudget: target,
@@ -364,6 +406,7 @@ export default function BudgetSetupWizard({
 
   function applyAiBudget(data: BudgetSetupData) {
     const suggestions = Array.isArray(data.categories) ? data.categories : [];
+    const nextReasons: Record<string, string> = {};
 
     setValues((current) => {
       const next = { ...current };
@@ -371,11 +414,17 @@ export default function BudgetSetupWizard({
         const key = suggestion.category;
         if (BUDGET_CATEGORIES.some((category) => category.key === key)) {
           next[key] = Number(suggestion.amount) || 0;
+          if (shouldShowReason(suggestion.reason)) {
+            nextReasons[key] = suggestion.reason.trim();
+          }
         }
       });
       return next;
     });
 
+    setCategoryReasons(nextReasons);
+    setLastAiProposal(data);
+    setShowReview(false);
     setAiState({
       status: "ready",
       source: data.source === "fallback" ? "fallback" : "ai",
@@ -404,6 +453,7 @@ export default function BudgetSetupWizard({
 
   function updateCategory(key: string, value: string) {
     setValues((current) => ({ ...current, [key]: Number(value) || 0 }));
+    setShowReview(false);
   }
 
   async function finish() {
@@ -414,21 +464,39 @@ export default function BudgetSetupWizard({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           tripId,
+          locale,
           categories: BUDGET_CATEGORIES.map((category) => ({
             key: category.key,
             value: values[category.key] || 0,
           })),
+          aiProposal: lastAiProposal
+            ? {
+                ...lastAiProposal,
+                comfortLevel,
+                savedValues: values,
+              }
+            : null,
         }),
       });
 
-      if (res.ok) onComplete(total);
+      if (res.ok) {
+        trackEvent("budget_setup_completed", {
+          trip_id: tripId,
+          locale: locale ?? "en",
+          total_budget: total,
+          comfort_level: comfortLevel,
+          ai_source: lastAiProposal?.source ?? null,
+          ai_fit: lastAiProposal?.fit ?? null,
+        });
+        onComplete(total);
+      }
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <div className="tripilot-budget-wizard fixed inset-0 z-[2147483647] flex h-[100dvh] min-h-[100svh] w-full min-w-0 items-start justify-center overflow-y-auto overflow-x-hidden overscroll-contain bg-black/75 px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] backdrop-blur-sm sm:items-center sm:px-4 sm:py-8">
+    <div className="tripilot-budget-wizard fixed inset-0 z-[2147483647] flex h-[100dvh] min-h-[100svh] w-full min-w-0 items-start justify-center overflow-y-auto overflow-x-hidden overscroll-contain bg-zinc-50 px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] sm:items-center sm:px-4 sm:py-8">
       <section className="max-h-[calc(100dvh-2rem)] w-full max-w-3xl overflow-y-auto rounded-3xl border border-zinc-200 bg-white p-4 shadow-[0_24px_80px_rgba(0,0,0,0.18)] sm:max-h-[90vh] sm:p-6">
         
           <div className="mb-6 flex flex-col gap-4">
@@ -488,9 +556,10 @@ export default function BudgetSetupWizard({
                     min={0}
                     step="0.01"
                     value={setupTargetBudget}
-                    onChange={(event) =>
-                      setSetupTargetBudget(event.target.value)
-                    }
+                    onChange={(event) => {
+                      setSetupTargetBudget(event.target.value);
+                      setShowReview(false);
+                    }}
                     className="h-11 w-full rounded-xl border border-zinc-300 bg-zinc-50 px-3 outline-none transition focus:border-black focus:bg-white"
                     placeholder="0"
                   />
@@ -505,6 +574,36 @@ export default function BudgetSetupWizard({
                     ? t.tripmainpage.budgetSetupAiLoading
                     : t.tripmainpage.budgetSetupGenerateAi}
                 </button>
+              </div>
+
+              <div className="mt-4">
+                <p className="mb-2 text-xs font-bold uppercase tracking-wide text-zinc-500">
+                  {t.tripmainpage.budgetSetupModeLabel}
+                </p>
+                <div className="grid gap-2 sm:grid-cols-3">
+                  {(["lean", "standard", "comfort"] as ComfortLevel[]).map(
+                    (mode) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => {
+                          setComfortLevel(mode);
+                          setShowReview(false);
+                        }}
+                        className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${
+                          comfortLevel === mode
+                            ? "border-black bg-black text-white"
+                            : "border-zinc-200 bg-white text-zinc-700 hover:border-black"
+                        }`}
+                      >
+                        {comfortLabel(mode, t)}
+                      </button>
+                    )
+                  )}
+                </div>
+                <p className="mt-2 text-xs leading-5 text-zinc-500">
+                  {comfortDescription(comfortLevel, t)}
+                </p>
               </div>
 
               {aiState.status === "loading" && (
@@ -549,6 +648,7 @@ export default function BudgetSetupWizard({
           title={t.tripmainpage.budgetSetupMain}
           categories={BUDGET_CATEGORIES.filter((c) => c.group === "main")}
           values={values}
+          reasons={categoryReasons}
           t={t}
           onChange={updateCategory}
         />
@@ -557,18 +657,69 @@ export default function BudgetSetupWizard({
           title={t.tripmainpage.budgetSetupExtra}
           categories={BUDGET_CATEGORIES.filter((c) => c.group === "extra")}
           values={values}
+          reasons={categoryReasons}
           t={t}
           onChange={updateCategory}
         />
 
+        {showReview && (
+          <section className="mt-6 rounded-2xl border border-zinc-200 bg-zinc-50 p-4">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-zinc-500">
+                  {t.tripmainpage.budgetSetupReviewEyebrow}
+                </p>
+                <h3 className="mt-1 text-xl font-extrabold text-black">
+                  {t.tripmainpage.budgetSetupReviewTitle}
+                </h3>
+                <p className="mt-2 text-sm leading-6 text-zinc-600">
+                  {t.tripmainpage.budgetSetupReviewIntro}
+                </p>
+              </div>
+              {aiState.fit && (
+                <span className={fitClass(aiState.fit)}>
+                  {fitLabel(aiState.fit, t)}
+                </span>
+              )}
+            </div>
+            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              <ReviewMetric
+                label={t.tripmainpage.budgetSetupTotal}
+                value={formatCurrency(total)}
+              />
+              <ReviewMetric
+                label={t.tripmainpage.budgetSetupTargetInput}
+                value={formatCurrency(activeTargetBudget)}
+              />
+              <ReviewMetric
+                label={t.tripmainpage.budgetSetupModeLabel}
+                value={comfortLabel(comfortLevel, t)}
+              />
+            </div>
+            {lastAiProposal?.routeContext?.note && (
+              <p className="mt-4 rounded-2xl border border-zinc-200 bg-white p-3 text-sm leading-6 text-zinc-600">
+                {lastAiProposal.routeContext.note}
+              </p>
+            )}
+          </section>
+        )}
+
         <button
-          onClick={finish}
+          onClick={() => {
+            if (!showReview) {
+              setShowReview(true);
+              return;
+            }
+            finish();
+          }}
           disabled={saving}
           className="mt-6 h-11 w-full rounded-full bg-black font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-60"
         >
           {saving
             ? t.tripmainpage.budgetSetupSaving
-            : t.tripmainpage.budgetSetupSave}
+            : showReview
+              ? t.tripmainpage.budgetSetupConfirmSave
+              : t.tripmainpage.budgetSetupReviewButton}
         </button>
       </section>
     </div>
@@ -579,12 +730,14 @@ function BudgetGroup({
   title,
   categories,
   values,
+  reasons,
   t,
   onChange,
 }: {
   title: string;
   categories: BudgetCategory[];
   values: Record<string, number>;
+  reasons: Record<string, string>;
   t: typeof es;
   onChange: (key: string, value: string) => void;
 }) {
@@ -620,9 +773,25 @@ function BudgetGroup({
               className="mt-3 h-11 w-full rounded-xl border border-zinc-300 bg-zinc-50 px-3 outline-none transition focus:border-black focus:bg-white"
               placeholder="0"
             />
+            {reasons[category.key] && (
+              <p className="mt-2 text-xs leading-5 text-zinc-500">
+                {reasons[category.key]}
+              </p>
+            )}
           </label>
         ))}
       </div>
+    </div>
+  );
+}
+
+function ReviewMetric({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-2xl border border-zinc-200 bg-white p-3">
+      <p className="text-xs font-bold uppercase tracking-wide text-zinc-500">
+        {label}
+      </p>
+      <p className="mt-1 text-lg font-extrabold text-black">{value}</p>
     </div>
   );
 }
@@ -676,6 +845,23 @@ function normalizeWarnings(value: unknown, summary?: unknown) {
     });
 }
 
+function shouldShowReason(value: unknown) {
+  if (typeof value !== "string") return false;
+
+  const normalized = normalizePlaceText(value.trim());
+  if (!normalized) return false;
+
+  const genericReasons = [
+    "estimación ajustada a los días, viajeros y destino del viaje.",
+    "estimate adjusted to the trip days, travelers, and destination.",
+    "local estimate",
+    "scaled from trip details.",
+    "suggested by tripilot ai.",
+  ];
+
+  return !genericReasons.includes(normalized);
+}
+
 function fitLabel(fit: NonNullable<AiState["fit"]>, t: typeof es) {
   if (fit === "fits") return t.tripmainpage.budgetSetupFitFits;
   if (fit === "tight") return t.tripmainpage.budgetSetupFitTight;
@@ -690,12 +876,37 @@ function fitClass(fit: NonNullable<AiState["fit"]>) {
   return `${base} bg-red-50 text-red-700`;
 }
 
+function comfortLabel(mode: ComfortLevel, t: typeof es) {
+  if (mode === "lean") return t.tripmainpage.budgetSetupModeLean;
+  if (mode === "comfort") return t.tripmainpage.budgetSetupModeComfort;
+  return t.tripmainpage.budgetSetupModeStandard;
+}
+
+function comfortDescription(mode: ComfortLevel, t: typeof es) {
+  if (mode === "lean") return t.tripmainpage.budgetSetupModeLeanDescription;
+  if (mode === "comfort") return t.tripmainpage.budgetSetupModeComfortDescription;
+  return t.tripmainpage.budgetSetupModeStandardDescription;
+}
+
 function normalizePlaceText(value: string) {
   return value
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
 }
+
+const THAILAND_SIGNALS = [
+  "bangkok",
+  "thailand",
+  "tailandia",
+  "phuket",
+  "chiang mai",
+  "krung thep",
+  "krungthep",
+  "\u0e01\u0e23\u0e38\u0e07\u0e40\u0e17\u0e1e",
+  "\u0e1b\u0e23\u0e30\u0e40\u0e17\u0e28\u0e44\u0e17\u0e22",
+  "\u0e44\u0e17\u0e22",
+];
 
 function detectZone(value: string) {
   const normalized = normalizePlaceText(value);
@@ -786,13 +997,9 @@ function detectZone(value: string) {
     "japon",
     "osaka",
     "kyoto",
-    "bangkok",
-    "thailand",
-    "tailandia",
-    "phuket",
-    "chiang mai",
     "singapore",
     "singapur",
+    ...THAILAND_SIGNALS,
   ];
   if (asiaSignals.some((signal) => normalized.includes(signal))) {
     return "asia";

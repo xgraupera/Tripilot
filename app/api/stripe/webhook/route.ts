@@ -11,19 +11,55 @@ import {
   syncPremiumCheckoutSession,
   syncPremiumSubscription,
 } from "@/lib/stripeFulfillment";
+import { getPostHogClient } from "@/lib/posthog-server";
+
+const webhookHealthResponse = {
+  ok: true,
+  endpoint: "/api/stripe/webhook",
+  configured: Boolean(process.env.STRIPE_WEBHOOK_SECRET),
+};
 
 async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
   if (session.mode === "subscription") {
+    if (session.metadata?.type !== "premium_monthly") return;
     await syncPremiumCheckoutSession(session);
     return;
   }
 
   if (session.mode !== "payment") return;
+  if (session.metadata?.type !== "trip_forecast" || !session.metadata?.tripId) {
+    return;
+  }
+
   await fulfillTripCheckoutSession(session);
+
+  const customerId = typeof session.customer === "string" ? session.customer : null;
+  const distinctId = customerId ?? session.metadata?.tripId ?? "unknown";
+  getPostHogClient().capture({
+    distinctId,
+    event: "payment_completed",
+    properties: {
+      trip_id: session.metadata?.tripId ?? null,
+      amount: (session.amount_total ?? 0) / 100,
+      currency: session.currency ?? "eur",
+      payment_type: "trip_forecast",
+    },
+  });
 }
 
 async function handleSubscriptionChange(subscription: Stripe.Subscription) {
   await syncPremiumSubscription(subscription);
+
+  const customerId = typeof subscription.customer === "string" ? subscription.customer : "unknown";
+  getPostHogClient().capture({
+    distinctId: customerId,
+    event: "subscription_started",
+    properties: {
+      status: subscription.status,
+      plan: subscription.items?.data?.[0]?.price?.id ?? null,
+      currency: subscription.currency ?? null,
+    },
+  });
 }
 
 async function handleSubscriptionDeleted(subscription: Stripe.Subscription) {
@@ -35,6 +71,14 @@ async function handleSubscriptionDeleted(subscription: Stripe.Subscription) {
       stripeSubscriptionId: null,
       subscriptionStatus: "canceled",
       isPremium: false,
+    },
+  });
+
+  getPostHogClient().capture({
+    distinctId: subscription.customer,
+    event: "subscription_canceled",
+    properties: {
+      plan: subscription.items?.data?.[0]?.price?.id ?? null,
     },
   });
 }
@@ -127,4 +171,20 @@ export async function POST(req: Request) {
   }
 
   return new Response("OK");
+}
+
+export async function GET() {
+  return Response.json(webhookHealthResponse);
+}
+
+export async function HEAD() {
+  return new Response(null, {
+    status: 200,
+    headers: {
+      "x-stripe-webhook-endpoint": "/api/stripe/webhook",
+      "x-stripe-webhook-configured": webhookHealthResponse.configured
+        ? "true"
+        : "false",
+    },
+  });
 }

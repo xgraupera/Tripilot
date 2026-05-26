@@ -5,12 +5,14 @@ declare module "next-auth" {
     user: {
       id: number;
       isPremium: boolean;
+      subscriptionStatus?: string | null;
     } & DefaultSession["user"];
   }
 
   interface User extends DefaultUser {
     id: number;
     isPremium: boolean;
+    subscriptionStatus?: string | null;
   }
 }
 
@@ -18,6 +20,7 @@ declare module "next-auth/jwt" {
   interface JWT {
     id: number;
     isPremium: boolean;
+    subscriptionStatus?: string | null;
   }
 }
 

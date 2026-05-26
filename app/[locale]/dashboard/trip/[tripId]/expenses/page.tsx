@@ -19,6 +19,7 @@ import { SessionProvider } from "next-auth/react";
 import en from "@/i18n/en.json";
 import es from "@/i18n/es.json";
 import { getCategoryLabel } from "@/lib/tripCategories";
+import { trackEvent } from "@/lib/analytics";
 
 
 
@@ -331,6 +332,19 @@ setExpenses((prev) =>
     e.tempId === tempId ? normalizedSaved : e
   )
 );
+trackEvent("expense_logged", {
+  locale,
+  trip_id: Number(tripId),
+  category: normalizedSaved.category,
+  amount_band:
+    normalizedSaved.amount < 25
+      ? "0-24"
+      : normalizedSaved.amount < 100
+        ? "25-99"
+        : normalizedSaved.amount < 250
+          ? "100-249"
+          : "250+",
+});
   } catch (err) {
     console.error(err);
     showToast({ title: t.errors.saveExpense, variant: "error" });

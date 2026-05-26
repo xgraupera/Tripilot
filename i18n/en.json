@@ -11,16 +11,16 @@
   },
   "landing": {
     "hero": {
-      "eyebrow": "Smart travel budgeting",
-      "title": "Budget the trip before booking, then control spending while you travel.",
-      "description": "Tripilot combines simulation, budgets, bookings, and real expenses to forecast drift before it is too late.",
-      "simulateCta": "Simulate budget",
-      "createCta": "Create trip"
+      "eyebrow": "Trip budget simulator",
+      "title": "Can you afford your next trip?",
+      "description": "Simulate your travel budget and see if your money will last before you book.",
+      "simulateCta": "Try your budget",
+      "createCta": "Save trip plan"
     },
     "cards": {
       "realisticBudget": {
         "title": "Realistic estimate",
-        "text": "Tripilot AI separates flights, accommodation, daily spend, and margin so you understand whether the trip fits before booking."
+        "text": "Tripilot separates flights, accommodation, daily spend, and margin so you know whether the trip fits before booking."
       },
       "visibleRisk": {
         "title": "Visible risk",
@@ -28,14 +28,14 @@
       },
       "ai": {
         "title": "AI for better decisions",
-        "text": "Tripilot AI helps suggest budgets, explain deviations, and recommend adjustments when the trip starts drifting from plan."
+        "text": "Tripilot AI helps explain deviations and suggest adjustments when the trip starts drifting from plan."
       }
     },
     "pricing": {
-      "eyebrow": "Why pay",
-      "title": "Start free. Pay when Tripilot starts protecting your budget.",
+      "eyebrow": "Plans",
+      "title": "Start free. Upgrade when alerts matter.",
       "description": "The simulator and trip creation help you get started. Advanced alerts and Premium make sense when there is real risk, bookings, and spending to control.",
-      "cta": "Start with Premium",
+      "cta": "Explore Premium",
       "free": {
         "title": "Free",
         "price": "0 EUR",
@@ -70,8 +70,7 @@
       "points": [
         "Simulate with origin, destination, days, travelers, and total trip budget.",
         "Get an intelligent estimate with forecast total, flights, margin, and risk.",
-        "Fine-tune details: room-based accommodation, transport for longer trips, meals, extras, and margin.",
-        "See the distribution to understand where the cost is concentrated.",
+        "Fine-tune accommodation, transport, meals, extras, and margin.",
         "Save the simulation as a trip and start with the budget already prepared."
       ]
     },
@@ -80,11 +79,26 @@
       "title": "Tripilot Estimate",
       "openDetails": "Simulate and open details",
       "hideDetails": "Hide details",
-      "saveTrip": "Save this trip",
+      "saveTrip": "Save trip plan",
       "savingTrip": "Saving trip...",
       "saved": "Trip saved. Opening dashboard...",
       "loginToSave": "Log in or sign up to save this trip.",
       "saveError": "Could not save the simulation. Please try again.",
+      "emailTitle": "Save this budget plan",
+      "emailDescription": "Get this result by email without creating an account.",
+      "emailPlaceholder": "you@example.com",
+      "emailCta": "Send me my plan",
+      "emailSaving": "Sending...",
+      "emailSuccess": "Plan saved. Check your email in a moment.",
+      "emailError": "Could not save the plan. Try again in a moment.",
+      "emailInvalid": "Enter a valid email to receive your plan.",
+      "lifestyleTitle": "Lifestyle",
+      "lifestyle": {
+        "budget": "Budget",
+        "normal": "Normal",
+        "comfortable": "Comfortable"
+      },
+      "biggestRisk": "Your biggest risk is {{category}}, which is {{share}}% of this plan.",
       "formulaTitle": "Formula",
       "formulaText": "Forecast total = flights + accommodation per room/night x nights x rooms + intercity transport + activities + insurance/documents when needed + daily spend per traveler x travelers x days + safety margin.",
       "roomsNote": "This trip estimates {{rooms}} room(s) and {{nights}} night(s). Accommodation increases when the number of travelers requires more rooms.",
@@ -101,16 +115,37 @@
         "insurance": "Insurance/docs",
         "buffer": "Margin"
       },
+      "riskCategories": {
+        "flights": "Flights",
+        "accommodation": "Accommodation",
+        "meals": "Meals",
+        "localTransport": "Local transport",
+        "extras": "Daily extras",
+        "transport": "Intercity transport",
+        "activities": "Activities",
+        "insurance": "Insurance/docs"
+      },
       "risk": {
-        "controlled": "Controlled",
-        "tight": "Tight",
-        "risk": "Risk"
+        "controlled": "SAFE",
+        "tight": "TIGHT",
+        "risk": "HIGH RISK"
+      },
+      "resultTitle": {
+        "controlled": "Your trip looks safe",
+        "tight": "Your budget is tight",
+        "risk": "Your budget is too tight"
+      },
+      "resultText": {
+        "controlled": "You still have {{amount}} of margin after expected costs.",
+        "tight": "Only {{amount}} of margin is left. One expensive booking could push this over.",
+        "risk": "You will likely overspend by {{amount}} before the trip ends."
       },
       "metrics": {
         "projected": "Forecast",
         "margin": "Margin",
         "over": "Over",
-        "flight": "Flights"
+        "flight": "Flights",
+        "dailyPerson": "Daily/person"
       },
       "fields": {
         "origin": "Origin",
@@ -136,7 +171,15 @@
         "newYork": "New York",
         "tokyo": "Tokyo",
         "bangkok": "Bangkok",
-        "mexicoCity": "Mexico City"
+        "mexicoCity": "Mexico City",
+        "lisbon": "Lisbon",
+        "vietnam": "Vietnam",
+        "thailand": "Thailand",
+        "japan": "Japan",
+        "bali": "Bali",
+        "seoul": "Seoul",
+        "taiwan": "Taiwan",
+        "colombia": "Colombia"
       }
     }
   },
@@ -220,6 +263,8 @@
     "currentPlan": "Current plan",
     "standardPlan": "Standard plan",
     "premiumActive": "Premium active",
+    "premiumCancelRequested": "Premium canceling",
+    "premiumCanceled": "Premium canceled",
     "premiumActivated": "Premium activated",
     "standardPrice": "Per-trip alerts: 0.99 EUR when risk exists",
     "premiumPrice": "4.99 EUR / month",
@@ -233,6 +278,7 @@
     "cancelPremiumDescription": "The subscription will be canceled in Stripe at the end of the paid period and Tripilot will update your account. You keep Premium until then.",
     "cancelPremiumSuccess": "Premium will cancel at the end of the period",
     "cancelPremiumFailed": "Could not cancel the subscription",
+    "cancelPremiumDisabledHint": "Cancellation is already scheduled in Stripe. You will keep Premium until the end of the paid period.",
     "passwordMismatch": "Passwords do not match.",
     "profileUpdated": "Profile updated",
     "profileError": "Could not update the profile",
@@ -278,6 +324,8 @@
     "creating": "Creating...",
     "requiredDates": "Start and end dates are required.",
     "invalidDates": "End date cannot be earlier than the start date.",
+    "invalidOrigin": "Choose a real origin so Tripilot can estimate the route correctly.",
+    "selectDestinationSuggestion": "Choose a real destination from the suggestions before creating the trip. This keeps the AI budget and map reliable.",
     "createError": "Error creating trip",
     "networkError": "Network error creating trip",
     "viewTrip": "Open trip",
@@ -326,22 +374,47 @@
     "sections": [
       {
         "title": "1. Information We Collect",
-        "text": "We only collect the information necessary to provide and improve Tripilot, such as your login email and data related to your trips, budgets, and checklists."
+        "text": "We collect the information needed to provide Tripilot, such as your login email and data related to your trips, budgets, bookings, expenses, and checklists. If you save a budget plan by email, we use that email and the simulation result to send you the requested plan."
       },
       {
         "title": "2. How We Use It",
-        "text": "Your data is used solely to improve your planning experience. We never sell your personal data."
+        "text": "We use your data to provide the service, save your trips, show your budgets, sync payments or subscriptions where relevant, and improve the planning experience. We never sell your personal data or use it for personalized advertising."
       },
       {
-        "title": "3. Data Security",
+        "title": "3. Analytics and Measurement",
+        "text": "With your consent, we use Google Analytics and PostHog EU Cloud to understand how Tripilot is used. We may measure pages visited, simulator usage, signups, trip creation, expenses logged, device, browser, URL, referrer, and approximate country. If you log in, PostHog may associate events with your email to help us understand real product usage. We do not enable session recordings or capture the content of your text fields for analytics. PostHog EU Cloud hosts data in the European Union."
+      },
+      {
+        "title": "4. Cookies and Similar Technologies",
+        "text": "Tripilot may use cookies or similar technologies such as localStorage for necessary functions, for example keeping a pending simulation when opening login or remembering your analytics preference. Optional analytics only run if you accept them; you can reject them or change your choice from this page."
+      },
+      {
+        "title": "5. Data Security",
         "text": "We use modern security measures to protect your information. No system is completely invulnerable, so please use unique passwords."
       },
       {
-        "title": "4. Your Rights",
-        "text": "You can request account or data deletion by contacting us from the contact page."
+        "title": "6. Your Rights",
+        "text": "You can request access, rectification, deletion, restriction, or objection to the processing of your data by contacting us from the contact page. You can also withdraw analytics consent at any time."
       }
     ],
-    "updated": "Last updated: November 2025"
+    "analyticsPreferences": {
+      "title": "Analytics preferences",
+      "text": "You can accept or reject optional Google Analytics and PostHog analytics. If you reject them, Tripilot will still work.",
+      "current": "Current status",
+      "accepted": "Accepted",
+      "rejected": "Rejected",
+      "notSet": "Not set",
+      "accept": "Accept analytics",
+      "reject": "Reject analytics"
+    },
+    "updated": "Last updated: May 26, 2026"
+  },
+  "analyticsConsent": {
+    "title": "Analytics",
+    "text": "We use analytics to improve Tripilot experience.",
+    "privacyLink": "Privacy Policy",
+    "accept": "Accept",
+    "reject": "Reject"
   },
   "termsPage": {
     "title": "Terms & Conditions",
@@ -349,22 +422,38 @@
     "sections": [
       {
         "title": "1. Use of Service",
-        "text": "Tripilot provides travel planning and budgeting tools for personal use. You agree not to misuse or attempt to disrupt the service."
+        "text": "Tripilot provides travel planning, budget simulation, expense tracking, and trip organization tools for personal use. You must use the service reasonably and in accordance with the law."
       },
       {
         "title": "2. Accounts & Security",
         "text": "You are responsible for maintaining the confidentiality of your account credentials. We cannot be held liable for unauthorized access caused by weak or shared passwords."
       },
       {
-        "title": "3. Liability",
-        "text": "Tripilot is provided as is. While we strive for accuracy, we do not guarantee that all information, calculations, or trip data are error-free."
+        "title": "3. Estimates and Travel Decisions",
+        "text": "Budgets, forecasts, recommendations, and costs shown by Tripilot are estimates based on available data and the information you provide. Actual costs may vary. Tripilot does not replace your judgment, financial advice, legal advice, or direct checks with travel providers."
       },
       {
-        "title": "4. Changes",
-        "text": "We may update these terms. Continued use of Tripilot after changes constitutes acceptance of the new version."
+        "title": "4. Payments and Premium Features",
+        "text": "Some features may require payment or a subscription. Payments are processed through external providers such as Stripe. Prices, taxes, renewals, cancellations, and access to premium features will be shown before confirming payment where relevant."
+      },
+      {
+        "title": "5. Acceptable Use",
+        "text": "You must not attempt to access other accounts, interfere with service security, abuse automated requests, extract data at scale, or use Tripilot for fraudulent, illegal, or harmful activity."
+      },
+      {
+        "title": "6. Privacy",
+        "text": "Our processing of your data is explained in the Privacy Policy. By using Tripilot, you accept that we process the data necessary to provide the service and, where relevant, optional uses you have consented to."
+      },
+      {
+        "title": "7. Liability",
+        "text": "Tripilot is provided as is. We work to keep information useful and reasonable, but we do not guarantee continuous availability, absence of errors, or absolute accuracy of calculations, prices, maps, itineraries, or external data."
+      },
+      {
+        "title": "8. Changes",
+        "text": "We may update these terms to reflect legal, technical, or product changes. If changes are material, we will try to communicate them reasonably. Continued use of Tripilot after changes constitutes acceptance of the new version."
       }
     ],
-    "updated": "Last updated: November 2025"
+    "updated": "Last updated: May 26, 2026"
   },
   "why": {
     "title": "Most trips don’t fail on planning. They fail on money.",
@@ -578,12 +667,13 @@
     "empty": "No categories match this filter."
   },
   "checklistpage": {
-    "title": "🧾 Travel Checklist",
+    "title": "Travel Checklist",
     "intro": "Don’t leave anything behind. Create your packing list, check off what’s ready, and travel knowing you have everything you need.",
     "loading": "Loading trip information...",
     "addItem": "Add Item",
     "save": "Save Checklist",
     "saving": "Saving...",
+    "autoSaved": "Autosaved",
     "savedOk": "✅ Checklist saved!",
     "savedError": "❌ Error saving checklist.",
     "networkError": "❌ Network or server error",
@@ -684,7 +774,7 @@
     "travelChecklist": "Travel Checklist",
     "budgetSetupEyebrow": "First setup",
     "budgetSetupTitle": "Complete the initial budget",
-    "budgetSetupIntro": "Enter a manual estimate for each category. Later, Tripilot AI can suggest these amounts automatically.",
+    "budgetSetupIntro": "Tripilot AI prepares an initial proposal by category. Review it and adjust any amount before saving.",
     "budgetSetupAiTitle": "Tripilot AI proposal",
     "budgetSetupTargetBudget": "We use your {{amount}} target as a reference; the proposal shows a realistic budget for the whole trip.",
     "budgetSetupAiLoading": "Generating budget proposal...",
@@ -710,6 +800,18 @@
     "budgetSetupTotal": "Estimated total",
     "budgetSetupSave": "Save initial budget",
     "budgetSetupSaving": "Saving budget...",
+    "budgetSetupModeLabel": "Travel mode",
+    "budgetSetupModeLean": "Cheap",
+    "budgetSetupModeStandard": "Standard",
+    "budgetSetupModeComfort": "Comfortable",
+    "budgetSetupModeLeanDescription": "Keeps the plan tight: budget stays, modest food, low-cost transport, and fewer extras.",
+    "budgetSetupModeStandardDescription": "Balances price and comfort for a realistic trip without padding unnecessary categories.",
+    "budgetSetupModeComfortDescription": "Adds more room for convenience, better stays, paid activities, and a safer margin.",
+    "budgetSetupReviewButton": "Review final plan",
+    "budgetSetupConfirmSave": "Confirm and create budget",
+    "budgetSetupReviewEyebrow": "Final review",
+    "budgetSetupReviewTitle": "Check the trip before saving",
+    "budgetSetupReviewIntro": "This is the budget Tripilot will create for this trip. Categories with 0 EUR will stay hidden and can be added later.",
     "addCity": "+ Add City",
     "mainWeather": "Main Destination Weather",
     "noCoordinates": "No coordinates found for this trip.",

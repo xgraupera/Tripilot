@@ -36,6 +36,7 @@ import NavBar from "@/components/NavBar";
 import { getTripInitial } from "@/lib/tripCategories";
 import { TRIP_NAME_MAX_LENGTH, trimTripName } from "@/lib/tripLimits";
 import { calculateForecast } from "@/lib/forecast/budgetForecast";
+import { trackEvent } from "@/lib/analytics";
 
 type Trip = {
   id: number;
@@ -381,6 +382,16 @@ export default function DashboardPage() {
       return;
     }
 
+    if (looksInvalidPlace(form.origin)) {
+      setError(copy.invalidOrigin);
+      return;
+    }
+
+    if (looksInvalidPlace(form.name) || !hasUsableCoordinates(form)) {
+      setError(copy.selectDestinationSuggestion);
+      return;
+    }
+
     setSubmitting(true);
     try {
       const res = await fetch("/api/trips", {
@@ -399,6 +410,22 @@ export default function DashboardPage() {
       });
 
       if (res.ok) {
+        const createdTrip = await res.json().catch(() => ({}));
+        trackEvent("trip_created", {
+          locale,
+          destination: form.name.trim(),
+          travelers: Number(form.travelers || 1),
+          duration_days:
+            form.startDate && form.endDate
+              ? Math.ceil(
+                  (new Date(form.endDate).getTime() -
+                    new Date(form.startDate).getTime()) /
+                    86400000
+                ) + 1
+              : null,
+          has_budget: Boolean(form.targetBudget),
+          trip_id: createdTrip?.id ?? null,
+        });
         resetForm();
         await fetchTrips();
         setModalOpen(false);
@@ -428,6 +455,7 @@ export default function DashboardPage() {
     try {
       const res = await fetch(`/api/trips/${id}`, { method: "DELETE" });
       if (res.ok) {
+        trackEvent("trip_deleted", { locale, trip_id: id });
         setTrips((prev) => prev.filter((trip) => trip.id !== id));
         showToast({ title: copy.tripDeleted, variant: "success" });
       } else {
@@ -655,7 +683,12 @@ export default function DashboardPage() {
                   placeholder={copy.destinationPlaceholder}
                   value={form.name}
                   onChange={(e) => {
-                    setForm({ ...form, name: e.target.value.slice(0, TRIP_NAME_MAX_LENGTH) });
+                    setForm({
+                      ...form,
+                      name: e.target.value.slice(0, TRIP_NAME_MAX_LENGTH),
+                      latitude: "",
+                      longitude: "",
+                    });
                     debounce(() =>
                       fetchCitySuggestions(e.target.value, "destination")
                     );
@@ -1306,6 +1339,27 @@ function InputField({
       />
     </label>
   );
+}
+
+function looksInvalidPlace(value: string) {
+  const normalized = value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase();
+
+  return (
+    normalized.length < 3 ||
+    /^(test|testing|prueba|asdf|qwerty|xxx|hola|hello|destino|destination)$/i.test(
+      normalized
+    )
+  );
+}
+
+function hasUsableCoordinates(form: { latitude: string; longitude: string }) {
+  const lat = Number(form.latitude);
+  const lng = Number(form.longitude);
+  return Number.isFinite(lat) && Number.isFinite(lng);
 }
 
 function InfoPill({

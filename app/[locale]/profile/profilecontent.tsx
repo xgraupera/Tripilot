@@ -78,6 +78,9 @@ export default function ProfileContent() {
   const userLabel = session?.user?.name || session?.user?.email || copy.profile;
   const initial = userLabel.charAt(0).toUpperCase();
   const isPremium = Boolean((session?.user as any)?.isPremium);
+  const subscriptionStatus = session?.user?.subscriptionStatus || null;
+  const isSubscriptionCanceling = subscriptionStatus === "canceling";
+  const isSubscriptionCanceled = subscriptionStatus === "canceled";
 
   const changesMade = useMemo(() => {
     if (!session) return false;
@@ -184,6 +187,7 @@ export default function ProfileContent() {
       }
 
       showToast({ title: copy.cancelPremiumSuccess, variant: "success" });
+      router.refresh();
     } catch {
       showToast({ title: copy.cancelPremiumFailed, variant: "error" });
     } finally {
@@ -361,7 +365,13 @@ export default function ProfileContent() {
                     {copy.currentPlan}
                   </p>
                   <p className="mt-1 text-2xl font-extrabold">
-                    {isPremium ? copy.premiumActive : copy.standardPlan}
+                    {isSubscriptionCanceling
+                      ? copy.premiumCancelRequested
+                      : isSubscriptionCanceled
+                        ? copy.premiumCanceled
+                        : isPremium
+                          ? copy.premiumActive
+                          : copy.standardPlan}
                   </p>
                   <p className="mt-2 text-sm font-semibold text-zinc-500">
                     {isPremium ? copy.premiumPrice : copy.standardPrice}
@@ -390,15 +400,23 @@ export default function ProfileContent() {
                       </button>
                       <button
                         onClick={cancelPremium}
-                        disabled={canceling}
+                        disabled={canceling || isSubscriptionCanceling || isSubscriptionCanceled}
                         className="inline-flex h-11 w-full items-center justify-center rounded-full border border-zinc-300 bg-white px-5 text-sm font-semibold text-black transition hover:border-black disabled:opacity-60"
                       >
-                        {canceling ? copy.cancelingPremium : copy.cancelPremium}
+                        {canceling
+                          ? copy.cancelingPremium
+                          : isSubscriptionCanceling
+                            ? copy.premiumCancelRequested
+                            : isSubscriptionCanceled
+                              ? copy.premiumCanceled
+                              : copy.cancelPremium}
                       </button>
                     </div>
                   )}
                   <p className="mt-3 text-xs leading-5 text-zinc-500">
-                    {isPremium
+                    {isSubscriptionCanceling
+                      ? copy.cancelPremiumDisabledHint
+                      : isPremium
                       ? copy.manageSubscriptionHint
                       : copy.upgradeHint}
                   </p>

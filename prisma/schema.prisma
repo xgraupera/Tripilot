@@ -47,6 +47,12 @@ model Trip {
   payment    Payment[]
   createdAt    DateTime      @default(now())
   hasCompletedBudgetSetup Boolean @default(false)
+  budgetSetupSource String?
+  budgetSetupFit String?
+  budgetSetupRecommendedBudget Float?
+  budgetSetupRouteContext Json?
+  budgetSetupAiProposal Json?
+  budgetSetupUpdatedAt DateTime?
   hasPaidForecast Boolean @default(false) // 🔥 PAY PER TRIP FLAG
 }
 
@@ -152,6 +158,28 @@ model Payment {
   @@unique([stripeId])
   @@index([userId])
   @@index([tripId])
+}
+
+model BudgetPlanLead {
+  id              Int      @id @default(autoincrement())
+  email           String
+  locale          String   @default("en")
+  source          String?
+  origin          String
+  destination     String
+  travelers       Int
+  days            Int
+  budget          Float
+  estimatedTotal  Float
+  remaining       Float
+  risk            String
+  biggestCategory String?
+  payload         Json?
+  createdAt       DateTime @default(now())
+
+  @@index([email])
+  @@index([createdAt])
+  @@index([risk])
 }
 
 model AiUsageLog {

@@ -6,7 +6,11 @@ export function useSession() {
   const result = useNextAuthSession();
 
   return result as {
-    data: (NextAuthSession & { user: { isPremium: boolean } }) | null;
+    data:
+      | (NextAuthSession & {
+          user: { isPremium: boolean; subscriptionStatus?: string | null };
+        })
+      | null;
     status: "loading" | "authenticated" | "unauthenticated";
   };
 }

@@ -74,6 +74,19 @@ main:has(.tripilot-landing) {
   background-color: #000000 !important;
 }
 
+.tripilot-budget-wizard {
+  inset:
+    calc(env(safe-area-inset-top) * -1)
+    0
+    calc(env(safe-area-inset-bottom) * -1)
+    0 !important;
+  min-height: calc(
+    100dvh + env(safe-area-inset-top) + env(safe-area-inset-bottom)
+  ) !important;
+  background: #000000 !important;
+  isolation: isolate;
+}
+
 input[type="date"] {
   display: block;
   width: 100%;

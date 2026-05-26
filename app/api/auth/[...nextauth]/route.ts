@@ -42,6 +42,7 @@ export const authOptions: NextAuthOptions = {
           email: user.email,
           name: user.name || "",
           isPremium: user.isPremium,
+          subscriptionStatus: user.subscriptionStatus,
         };
       },
     }),
@@ -74,16 +75,18 @@ export const authOptions: NextAuthOptions = {
       if (user) {
         token.id = Number(user.id);
         token.isPremium = user.isPremium;
+        token.subscriptionStatus = user.subscriptionStatus;
       } else if (token.email) {
         const freshUser = await prisma.user.findUnique({
           where: { email: String(token.email) },
-          select: { id: true, isPremium: true, name: true },
+          select: { id: true, isPremium: true, name: true, subscriptionStatus: true },
         });
 
         if (freshUser) {
           token.id = freshUser.id;
           token.name = freshUser.name || token.name;
           token.isPremium = freshUser.isPremium;
+          token.subscriptionStatus = freshUser.subscriptionStatus;
         }
       }
       return token;
@@ -93,6 +96,14 @@ export const authOptions: NextAuthOptions = {
         session.user.id = token.id;
         (session.user as typeof session.user & { isPremium: boolean }).isPremium =
           Boolean(token.isPremium);
+        (
+          session.user as typeof session.user & {
+            subscriptionStatus?: string | null;
+          }
+        ).subscriptionStatus =
+          typeof token.subscriptionStatus === "string"
+            ? token.subscriptionStatus
+            : null;
       }
       return session;
     },
