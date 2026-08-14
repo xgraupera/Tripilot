@@ -18,7 +18,7 @@ export default async function LocaleLayout({
     notFound();
   }
   return (
-    <div className="flex min-h-screen w-full min-w-0 max-w-full flex-col overflow-x-hidden bg-black font-sans">
+    <div className="tripilot-app-shell flex min-h-screen w-full min-w-0 max-w-full flex-col overflow-x-hidden bg-[#073447] font-sans">
       <main
         className="
           w-full
@@ -26,7 +26,7 @@ export default async function LocaleLayout({
           min-w-0
           flex-1
           overflow-x-hidden
-          bg-black
+          bg-[#073447]
           pt-[env(safe-area-inset-top)]
           pb-[env(safe-area-inset-bottom)]
           pb-20
@@ -38,7 +38,7 @@ export default async function LocaleLayout({
       <FooterBar />
       <div
         aria-hidden="true"
-        className="h-[max(2rem,env(safe-area-inset-bottom))] shrink-0 bg-black"
+        className="h-[max(2rem,env(safe-area-inset-bottom))] shrink-0 bg-[#073447]"
       />
       <FeedbackHost />
       <SpeedInsights />
@@ -59,5 +59,9 @@ export async function generateMetadata({
       locale === "es"
         ? "Tripilot - Planificador de viajes"
         : "Tripilot - Travel Planner",
+    robots: {
+      index: true,
+      follow: true,
+    },
   };
 }

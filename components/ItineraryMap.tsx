@@ -152,12 +152,12 @@ export default function ItineraryMap({
     loadGoogleMaps()
       .then(() => {
         const mapStyles: google.maps.MapTypeStyle[] = [
-          { elementType: "geometry", stylers: [{ color: "#f4f4f5" }] },
-          { elementType: "labels.text.fill", stylers: [{ color: "#18181b" }] },
+          { elementType: "geometry", stylers: [{ color: "#f0f9fb" }] },
+          { elementType: "labels.text.fill", stylers: [{ color: "#073447" }] },
           { elementType: "labels.text.stroke", stylers: [{ visibility: "off" }] },
           { featureType: "poi", stylers: [{ visibility: "off" }] },
-          { featureType: "road", stylers: [{ color: "#d4d4d8" }] },
-          { featureType: "water", stylers: [{ color: "#e5e7eb" }] },
+          { featureType: "road", stylers: [{ color: "#c9e6ed" }] },
+          { featureType: "water", stylers: [{ color: "#bdebf5" }] },
         ];
 
         mapInstance.current = new google.maps.Map(mapRef.current!, {
@@ -279,7 +279,7 @@ export default function ItineraryMap({
         },
         icon: {
           path: google.maps.SymbolPath.CIRCLE,
-          fillColor: "#111111",
+          fillColor: "#073447",
           fillOpacity: 1,
           scale: 16,
           strokeColor: "#ffffff",
@@ -300,7 +300,7 @@ export default function ItineraryMap({
       polylineRef.current = new google.maps.Polyline({
         path: routePath,
         geodesic: true,
-        strokeColor: "#111111",
+        strokeColor: "#0e7490",
         strokeOpacity: 0.72,
         strokeWeight: 3,
         map,
@@ -404,9 +404,9 @@ function buildPoint(
 
 function pointPopup(point: GeocodedPoint, dayLabel: string) {
   return `
-    <div style="box-sizing:border-box;font-family:Inter,Arial,sans-serif;line-height:1.25;padding:12px;background:white;border:1px solid #e4e4e7;border-radius:14px;width:min(240px,calc(100vw - 64px));max-width:calc(100vw - 64px);box-shadow:0 16px 40px rgba(0,0,0,.12)">
+    <div style="box-sizing:border-box;font-family:Inter,Arial,sans-serif;line-height:1.25;padding:12px;background:white;border:1px solid #c9e6ed;border-radius:14px;width:min(240px,calc(100vw - 64px));max-width:calc(100vw - 64px);box-shadow:0 16px 40px rgba(7,52,71,.14)">
       <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:#71717a;margin-bottom:5px">${escapeHtml(dayLabel)} ${point.day}</div>
-      <div style="font-weight:800;color:#111;margin-bottom:6px;overflow-wrap:anywhere">${escapeHtml(point.label)}</div>
+      <div style="font-weight:800;color:#073447;margin-bottom:6px;overflow-wrap:anywhere">${escapeHtml(point.label)}</div>
       ${point.city ? `<div style="font-size:12px;color:#52525b;margin-bottom:6px">${escapeHtml(point.city)}</div>` : ""}
       ${point.notes ? `<div style="font-size:12px;color:#52525b">${escapeHtml(point.notes)}</div>` : ""}
     </div>

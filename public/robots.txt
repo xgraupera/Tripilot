@@ -2,12 +2,12 @@
 User-agent: *
 Allow: /
 Disallow: /api/
-Disallow: /en/dashboard/
-Disallow: /es/dashboard/
-Disallow: /en/profile
-Disallow: /es/profile
+Disallow: /en/dashboard
+Disallow: /es/dashboard
 Disallow: /en/login
 Disallow: /es/login
+Disallow: /en/profile
+Disallow: /es/profile
 Disallow: /en/reset-password
 Disallow: /es/reset-password
 

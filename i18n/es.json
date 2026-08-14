@@ -76,7 +76,7 @@
     },
     "simulator": {
       "eyebrow": "Simulador",
-      "title": "Tripilot Estimate",
+      "title": "Estimación Tripilot",
       "openDetails": "Simular y abrir detalle",
       "hideDetails": "Ocultar detalle",
       "saveTrip": "Guardar plan de viaje",
@@ -155,7 +155,7 @@
         "budget": "Presupuesto total",
         "flights": "Vuelos estimados",
         "accommodationPerNight": "Alojamiento por noche / habitación",
-        "transport": "Transporte entre ciudades (viajes largos)",
+        "transport": "Transporte entre ciudades",
         "activities": "Actividades y tours",
         "insurance": "Seguro y documentación si aplica",
         "mealsPerDay": "Comida diaria por persona",
@@ -382,7 +382,7 @@
       },
       {
         "title": "3. Analítica y medición",
-        "text": "Con tu consentimiento usamos Google Analytics y PostHog EU Cloud para entender cómo se usa Tripilot. Podemos medir páginas visitadas, uso del simulador, registros, creación de viajes, gastos registrados, dispositivo, navegador, URL, referencia y país aproximado. Si inicias sesión, PostHog puede asociar eventos a tu email para ayudarnos a entender el uso real del producto. No activamos grabaciones de sesión ni capturamos el contenido de tus campos de texto para analítica. PostHog EU Cloud aloja los datos en la Unión Europea."
+        "text": "Con tu consentimiento usamos Google Analytics y PostHog EU Cloud para entender cómo se usa Tripilot. Podemos medir páginas visitadas, profundidad de scroll, secciones vistas, clics en CTAs, tiempo de interacción, uso del simulador, registros, creación de viajes, gastos registrados, dispositivo, navegador, URL, referencia y país aproximado. Si inicias sesión, PostHog puede asociar eventos a tu email para ayudarnos a entender el uso real del producto. No activamos grabaciones de sesión ni capturamos el contenido de tus campos de texto para analítica. PostHog EU Cloud aloja los datos en la Unión Europea."
       },
       {
         "title": "4. Cookies y tecnologías similares",

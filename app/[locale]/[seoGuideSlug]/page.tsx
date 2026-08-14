@@ -46,6 +46,10 @@ export async function generateMetadata({
   return {
     title: entry.metadata[locale].title,
     description: entry.metadata[locale].description,
+    robots: {
+      index: true,
+      follow: true,
+    },
     alternates: {
       canonical,
       languages: getSeoGuideAlternates(entry.guide.slug),

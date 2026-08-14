@@ -6,6 +6,10 @@ import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import { getLocaleFromRequest, localizedUrl } from "@/lib/appUrl";
 import { captureAppError } from "@/lib/errorTracking";
 import prisma from "@/lib/prisma";
+import {
+  findRelevantPremiumSubscription,
+  getPremiumSubscriptionState,
+} from "@/lib/stripeFulfillment";
 import { getStripe } from "@/lib/stripeServer";
 
 export async function POST(req: Request) {
@@ -35,19 +39,16 @@ export async function POST(req: Request) {
     };
 
     if (flow === "cancel") {
-      let subscriptionId = user.stripeSubscriptionId;
-
-      if (!subscriptionId) {
-        const subscriptions = await stripe.subscriptions.list({
-          customer: user.stripeCustomerId,
-          status: "all",
-          limit: 10,
-        });
-        subscriptionId =
-          subscriptions.data.find((subscription) =>
-            ["active", "trialing", "past_due"].includes(subscription.status)
-          )?.id || null;
-      }
+      const subscription = await findRelevantPremiumSubscription({
+        customerId: user.stripeCustomerId,
+        subscriptionId: user.stripeSubscriptionId,
+      });
+      const subscriptionState = subscription
+        ? getPremiumSubscriptionState(subscription)
+        : null;
+      const subscriptionId = subscriptionState?.isPremium
+        ? subscription!.id
+        : null;
 
       if (!subscriptionId) {
         return Response.json(

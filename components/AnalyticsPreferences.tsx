@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import {
+  ANALYTICS_CONSENT_EVENT,
   getAnalyticsConsent,
   setAnalyticsConsent,
   type AnalyticsConsent,
@@ -18,20 +19,26 @@ type AnalyticsPreferencesCopy = {
   reject: string;
 };
 
+function subscribeAnalyticsConsent(callback: () => void) {
+  if (typeof window === "undefined") return () => {};
+
+  window.addEventListener(ANALYTICS_CONSENT_EVENT, callback);
+  return () => window.removeEventListener(ANALYTICS_CONSENT_EVENT, callback);
+}
+
 export default function AnalyticsPreferences({
   copy,
 }: {
   copy: AnalyticsPreferencesCopy;
 }) {
-  const [consent, setConsent] = useState<AnalyticsConsent>(null);
-
-  useEffect(() => {
-    setConsent(getAnalyticsConsent());
-  }, []);
+  const consent = useSyncExternalStore<AnalyticsConsent>(
+    subscribeAnalyticsConsent,
+    getAnalyticsConsent,
+    () => null
+  );
 
   function choose(value: Exclude<AnalyticsConsent, null>) {
     setAnalyticsConsent(value);
-    setConsent(value);
   }
 
   const status =
@@ -52,14 +59,14 @@ export default function AnalyticsPreferences({
         <button
           type="button"
           onClick={() => choose("accepted")}
-          className="min-h-11 rounded-full bg-black px-5 text-sm font-semibold text-white transition hover:bg-zinc-800"
+          className="min-h-11 rounded-full bg-[#073447] px-5 text-sm font-semibold text-white transition hover:bg-[#0b5366]"
         >
           {copy.accept}
         </button>
         <button
           type="button"
           onClick={() => choose("rejected")}
-          className="min-h-11 rounded-full border border-zinc-300 px-5 text-sm font-semibold text-zinc-800 transition hover:border-black"
+          className="min-h-11 rounded-full border border-[#c9e6ed] px-5 text-sm font-semibold text-[#073447] transition hover:border-[#0e7490]"
         >
           {copy.reject}
         </button>

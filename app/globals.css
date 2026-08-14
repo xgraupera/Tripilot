@@ -65,13 +65,93 @@ canvas {
   max-width: 100%;
 }
 
+:root {
+  --tripilot-deep: #073447;
+  --tripilot-deep-hover: #0b5366;
+  --tripilot-deep-border: #0a4054;
+  --tripilot-bright: #0e7490;
+}
+
 html:has(.tripilot-landing),
 body:has(.tripilot-landing) {
-  background-color: #000000;
+  background-color: var(--tripilot-deep);
+}
+
+html:has(.tripilot-app-shell),
+body:has(.tripilot-app-shell) {
+  background-color: var(--tripilot-deep);
 }
 
 main:has(.tripilot-landing) {
-  background-color: #000000 !important;
+  background-color: var(--tripilot-deep) !important;
+}
+
+body:has(.tripilot-landing) footer,
+body:has(.tripilot-landing) footer.bg-black,
+body:has(.tripilot-landing) div[aria-hidden="true"].bg-black {
+  background-color: var(--tripilot-deep) !important;
+}
+
+body:has(.tripilot-landing) footer select {
+  border-color: rgba(210, 247, 239, 0.34);
+  background-color: var(--tripilot-deep);
+}
+
+.tripilot-landing.bg-black,
+.tripilot-landing .bg-black,
+.tripilot-landing .bg-\[\#000000\],
+.tripilot-app-shell.bg-black,
+.tripilot-app-shell .bg-black,
+.tripilot-app-shell .bg-\[\#000000\] {
+  background-color: var(--tripilot-deep) !important;
+}
+
+.tripilot-landing .hover\:bg-zinc-800:hover,
+.tripilot-app-shell .hover\:bg-zinc-800:hover {
+  background-color: var(--tripilot-deep-hover) !important;
+}
+
+.tripilot-landing.border-black,
+.tripilot-landing .border-black,
+.tripilot-landing .border-\[\#000000\],
+.tripilot-app-shell.border-black,
+.tripilot-app-shell .border-black,
+.tripilot-app-shell .border-\[\#000000\] {
+  border-color: var(--tripilot-deep-border) !important;
+}
+
+.tripilot-landing .hover\:border-black:hover,
+.tripilot-app-shell .hover\:border-black:hover {
+  border-color: var(--tripilot-bright) !important;
+}
+
+.tripilot-landing.focus\:border-black:focus,
+.tripilot-landing .focus\:border-black:focus,
+.tripilot-app-shell.focus\:border-black:focus,
+.tripilot-app-shell .focus\:border-black:focus {
+  border-color: var(--tripilot-bright) !important;
+}
+
+.tripilot-app-shell .focus\:ring-black:focus {
+  --tw-ring-color: var(--tripilot-bright) !important;
+}
+
+.tripilot-landing.text-black,
+.tripilot-landing .text-black,
+.tripilot-app-shell.text-black,
+.tripilot-app-shell .text-black,
+.tripilot-app-shell .text-\[\#000000\] {
+  color: var(--tripilot-deep) !important;
+}
+
+.tripilot-landing .hover\:text-black:hover,
+.tripilot-app-shell .hover\:text-black:hover {
+  color: var(--tripilot-deep) !important;
+}
+
+.tripilot-landing .accent-\[\#000000\],
+.tripilot-app-shell .accent-\[\#000000\] {
+  accent-color: var(--tripilot-bright) !important;
 }
 
 .tripilot-budget-wizard {
@@ -83,7 +163,7 @@ main:has(.tripilot-landing) {
   min-height: calc(
     100dvh + env(safe-area-inset-top) + env(safe-area-inset-bottom)
   ) !important;
-  background: #000000 !important;
+  background: var(--tripilot-deep) !important;
   isolation: isolate;
 }
 
@@ -106,7 +186,7 @@ input[type="date"] {
 }
 
 input[type="date"]:focus {
-  border-color: #000000;
+  border-color: var(--tripilot-bright);
   background-color: #ffffff;
 }
 

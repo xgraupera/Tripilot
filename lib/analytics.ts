@@ -1,3 +1,5 @@
+import posthog from "posthog-js";
+
 export const GA_MEASUREMENT_ID = "G-FXHHGMCYL6";
 const POSTHOG_KEY =
   process.env.NEXT_PUBLIC_POSTHOG_KEY ||
@@ -8,6 +10,7 @@ const DISTINCT_ID_KEY = "tripilot.analytics.distinctId";
 export const ANALYTICS_CONSENT_KEY = "tripilot.analytics.consent";
 export const ANALYTICS_CONSENT_EVENT = "tripilot:analytics-consent";
 const FIRST_SEEN_KEY = "tripilot.analytics.firstSeen";
+let posthogInitialized = false;
 
 type AnalyticsValue = string | number | boolean | null | undefined;
 export type AnalyticsParams = Record<string, AnalyticsValue>;
@@ -29,13 +32,16 @@ export function trackPageView(path: string) {
   if (!hasAnalyticsConsent()) return false;
 
   ensureGoogleAnalytics();
+  ensurePostHog();
   window.gtag?.("config", GA_MEASUREMENT_ID, {
     page_path: path,
   });
-  capturePostHog("page_view", { path });
-  capturePostHog("$pageview", {
+  posthog.capture("page_view", { path });
+  posthog.capture("$pageview", {
     path,
-    current_url: window.location.href,
+    $current_url: window.location.href,
+    $host: window.location.host,
+    $pathname: window.location.pathname,
   });
   return true;
 }
@@ -44,9 +50,10 @@ export function trackEvent(name: string, params: AnalyticsParams = {}) {
   if (!hasAnalyticsConsent()) return false;
 
   ensureGoogleAnalytics();
+  ensurePostHog();
   const cleanParams = cleanAnalyticsParams(params);
   window.gtag?.("event", name, cleanParams);
-  capturePostHog(name, cleanParams);
+  posthog.capture(name, cleanParams);
   return true;
 }
 
@@ -57,16 +64,11 @@ export function identifyUser(email: string, params: AnalyticsParams = {}) {
   if (!normalizedEmail) return;
 
   ensureGoogleAnalytics();
-  const anonymousId = getDistinctId();
-  capturePostHog(
-    "$identify",
-    {
-      ...params,
-      email: normalizedEmail,
-      $anon_distinct_id: anonymousId,
-    },
-    normalizedEmail
-  );
+  ensurePostHog();
+  posthog.identify(normalizedEmail, {
+    ...cleanAnalyticsParams(params),
+    email: normalizedEmail,
+  });
 
   try {
     window.localStorage.setItem(DISTINCT_ID_KEY, normalizedEmail);
@@ -97,11 +99,16 @@ export function setAnalyticsConsent(value: Exclude<AnalyticsConsent, null>) {
     window.localStorage.setItem(ANALYTICS_CONSENT_KEY, value);
     if (value === "rejected") {
       setGoogleAnalyticsDisabled(true);
+      if (posthogInitialized) {
+        posthog.opt_out_capturing();
+        posthog.reset();
+      }
       deleteKnownAnalyticsCookies();
       window.localStorage.removeItem(DISTINCT_ID_KEY);
       window.localStorage.removeItem(FIRST_SEEN_KEY);
     } else {
       setGoogleAnalyticsDisabled(false);
+      if (posthogInitialized) posthog.opt_in_capturing();
     }
   } catch {
     // Consent UI should keep working even if storage is unavailable.
@@ -139,6 +146,30 @@ function ensureGoogleAnalytics() {
   script.async = true;
   script.src = `https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`;
   document.head.appendChild(script);
+}
+
+function ensurePostHog() {
+  if (typeof window === "undefined" || !POSTHOG_KEY) return false;
+
+  if (!posthogInitialized) {
+    posthog.init(POSTHOG_KEY, {
+      api_host: POSTHOG_HOST,
+      defaults: "2026-01-30",
+      person_profiles: "identified_only",
+      capture_pageview: false,
+      autocapture: false,
+      disable_session_recording: true,
+      opt_out_capturing_by_default: true,
+      loaded: (posthogClient) => {
+        posthogClient.stopSessionRecording();
+      },
+    });
+    posthogInitialized = true;
+  }
+
+  posthog.opt_in_capturing();
+  posthog.stopSessionRecording();
+  return true;
 }
 
 function setGoogleAnalyticsDisabled(disabled: boolean) {
@@ -183,59 +214,4 @@ function cleanAnalyticsParams(params: AnalyticsParams) {
   return Object.fromEntries(
     Object.entries(params).filter(([, value]) => value !== undefined)
   ) as AnalyticsParams;
-}
-
-function getDistinctId() {
-  try {
-    const existing = window.localStorage.getItem(DISTINCT_ID_KEY);
-    if (existing) return existing;
-
-    const next =
-      typeof window.crypto?.randomUUID === "function"
-        ? window.crypto.randomUUID()
-        : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-    window.localStorage.setItem(DISTINCT_ID_KEY, next);
-    return next;
-  } catch {
-    return "anonymous";
-  }
-}
-
-function capturePostHog(
-  name: string,
-  params: AnalyticsParams = {},
-  distinctId?: string
-) {
-  if (!POSTHOG_KEY || typeof window === "undefined") return;
-
-  const payload = JSON.stringify({
-    api_key: POSTHOG_KEY,
-    event: name,
-    distinct_id: distinctId || getDistinctId(),
-    properties: {
-      ...params,
-      path: window.location.pathname,
-      url: window.location.href,
-      app: "tripilot",
-    },
-  });
-
-  try {
-    if (navigator.sendBeacon) {
-      const blob = new Blob([payload], { type: "application/json" });
-      const sent = navigator.sendBeacon(`${POSTHOG_HOST}/capture/`, blob);
-      if (sent) return;
-    }
-
-    void fetch(`${POSTHOG_HOST}/capture/`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: payload,
-      keepalive: true,
-    }).catch(() => {
-      // Analytics must never block the app.
-    });
-  } catch {
-    // Analytics must never block the app.
-  }
 }

@@ -2,6 +2,7 @@
 import prisma from "@/lib/prisma";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+import { reconcileUserPremiumSubscription } from "@/lib/stripeFulfillment";
 
 export async function GET(req: Request) {
   const session = await getServerSession(authOptions);
@@ -10,9 +11,15 @@ export async function GET(req: Request) {
 
   if (!session) return Response.json({ premium: false, tripPaid: false });
 
-  const user = await prisma.user.findUnique({
+  const storedUser = await prisma.user.findUnique({
     where: { email: session.user.email! },
   });
+  const user = storedUser
+    ? await reconcileUserPremiumSubscription(storedUser).catch((error) => {
+        console.error("Stripe subscription reconciliation failed:", error);
+        return storedUser;
+      })
+    : null;
 
   const trip = await prisma.trip.findUnique({
     where: { id: tripId },

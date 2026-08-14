@@ -121,12 +121,12 @@ export default function TripsMap({
     loadGoogleMaps()
       .then(() => {
         const mapStyles: google.maps.MapTypeStyle[] = [
-          { elementType: "geometry", stylers: [{ color: "#f4f4f5" }] },
-          { elementType: "labels.text.fill", stylers: [{ color: "#111111" }] },
+          { elementType: "geometry", stylers: [{ color: "#f0f9fb" }] },
+          { elementType: "labels.text.fill", stylers: [{ color: "#073447" }] },
           { elementType: "labels.text.stroke", stylers: [{ visibility: "off" }] },
           { featureType: "poi", stylers: [{ visibility: "off" }] },
-          { featureType: "road", stylers: [{ color: "#d4d4d8" }] },
-          { featureType: "water", stylers: [{ color: "#e5e7eb" }] },
+          { featureType: "road", stylers: [{ color: "#c9e6ed" }] },
+          { featureType: "water", stylers: [{ color: "#bdebf5" }] },
         ];
 
         mapInstance.current = new google.maps.Map(mapRef.current!, {
@@ -259,7 +259,7 @@ export default function TripsMap({
               anchor: new google.maps.Point(21, 21),
             }
           : {
-              url: "/icon_black.png",
+              url: "/icon_blue.png",
               scaledSize: new google.maps.Size(32, 32),
               anchor: new google.maps.Point(16, 32),
             },
@@ -353,17 +353,17 @@ function pointPopup(
   );
 
   return `
-    <div style="box-sizing:border-box;font-family:Inter,Arial,sans-serif;line-height:1.25;padding:12px;background:white;border:1px solid #e4e4e7;border-radius:14px;width:min(220px,calc(100vw - 64px));max-width:calc(100vw - 64px);box-shadow:0 16px 40px rgba(0,0,0,.12)">
-      <button id="trip-${point.id}" style="font:inherit;font-weight:800;margin:0 0 8px 0;color:#111;cursor:pointer;background:none;border:0;padding:0;text-align:left;max-width:100%;overflow-wrap:anywhere">
+    <div style="box-sizing:border-box;font-family:Inter,Arial,sans-serif;line-height:1.25;padding:12px;background:white;border:1px solid #c9e6ed;border-radius:14px;width:min(220px,calc(100vw - 64px));max-width:calc(100vw - 64px);box-shadow:0 16px 40px rgba(7,52,71,.14)">
+      <button id="trip-${point.id}" style="font:inherit;font-weight:800;margin:0 0 8px 0;color:#073447;cursor:pointer;background:none;border:0;padding:0;text-align:left;max-width:100%;overflow-wrap:anywhere">
         ${escapeHtml(point.title)}
       </button>
       <div style="font-size:12px;color:#52525b;margin:0 0 5px 0">${escapeHtml(point.tripName)}</div>
       <div style="font-size:12px;color:#52525b;margin:0 0 10px 0">${start} - ${end}</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
-        <span style="border-radius:999px;background:#f4f4f5;padding:5px 8px;font-size:11px;font-weight:700;color:#18181b">${point.durationDays || "-"} ${labels.days}</span>
-        <span style="border-radius:999px;background:#f4f4f5;padding:5px 8px;font-size:11px;font-weight:700;color:#18181b">${point.travelers || 1} ${labels.travelers}</span>
+        <span style="border-radius:999px;background:#e6f7fb;padding:5px 8px;font-size:11px;font-weight:700;color:#073447">${point.durationDays || "-"} ${labels.days}</span>
+        <span style="border-radius:999px;background:#e6f7fb;padding:5px 8px;font-size:11px;font-weight:700;color:#073447">${point.travelers || 1} ${labels.travelers}</span>
       </div>
-      <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#111">${labels.open}</div>
+      <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#0e7490">${labels.open}</div>
     </div>
   `;
 }
@@ -382,8 +382,8 @@ function clusterPopup(
       );
 
       return `
-        <button id="trip-${point.id}" style="display:block;width:100%;border:0;background:#f4f4f5;border-radius:10px;padding:9px 10px;margin-top:7px;text-align:left;cursor:pointer">
-          <strong style="display:block;font-size:12px;color:#111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(point.title)}</strong>
+        <button id="trip-${point.id}" style="display:block;width:100%;border:0;background:#e6f7fb;border-radius:10px;padding:9px 10px;margin-top:7px;text-align:left;cursor:pointer">
+          <strong style="display:block;font-size:12px;color:#073447;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(point.title)}</strong>
           <span style="display:block;margin-top:2px;font-size:11px;color:#52525b">${start} · ${labels.open}</span>
         </button>
       `;
@@ -391,8 +391,8 @@ function clusterPopup(
     .join("");
 
   return `
-    <div style="box-sizing:border-box;font-family:Inter,Arial,sans-serif;line-height:1.25;padding:12px;background:white;border:1px solid #e4e4e7;border-radius:14px;width:min(230px,calc(100vw - 64px));max-width:calc(100vw - 64px);box-shadow:0 16px 40px rgba(0,0,0,.12)">
-      <div style="font-weight:800;color:#111">${points.length} ${locale === "es" ? "destinos" : "destinations"}</div>
+    <div style="box-sizing:border-box;font-family:Inter,Arial,sans-serif;line-height:1.25;padding:12px;background:white;border:1px solid #c9e6ed;border-radius:14px;width:min(230px,calc(100vw - 64px));max-width:calc(100vw - 64px);box-shadow:0 16px 40px rgba(7,52,71,.14)">
+      <div style="font-weight:800;color:#073447">${points.length} ${locale === "es" ? "destinos" : "destinations"}</div>
       ${list}
     </div>
   `;
@@ -453,8 +453,8 @@ function distanceBetween(
 function clusterIcon(count: number) {
   const svg = `
     <svg xmlns="http://www.w3.org/2000/svg" width="42" height="42" viewBox="0 0 42 42">
-      <circle cx="21" cy="21" r="19" fill="#111111"/>
-      <circle cx="21" cy="21" r="15" fill="#111111" stroke="#ffffff" stroke-width="2"/>
+      <circle cx="21" cy="21" r="19" fill="#073447"/>
+      <circle cx="21" cy="21" r="15" fill="#0e7490" stroke="#ffffff" stroke-width="2"/>
       <text x="21" y="26" text-anchor="middle" font-family="Arial" font-size="14" font-weight="700" fill="#ffffff">${count}</text>
     </svg>
   `;

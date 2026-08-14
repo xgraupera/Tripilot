@@ -4,7 +4,12 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import { captureAppError } from "@/lib/errorTracking";
 import prisma from "@/lib/prisma";
-import { getStripe, isPremiumSubscriptionStatus } from "@/lib/stripeServer";
+import {
+  findRelevantPremiumSubscription,
+  getPremiumSubscriptionState,
+  syncPremiumSubscription,
+} from "@/lib/stripeFulfillment";
+import { getStripe } from "@/lib/stripeServer";
 
 export async function POST() {
   try {
@@ -23,19 +28,16 @@ export async function POST() {
     }
 
     const stripe = getStripe();
-    let subscriptionId = user.stripeSubscriptionId;
-
-    if (!subscriptionId && user.stripeCustomerId) {
-      const subscriptions = await stripe.subscriptions.list({
-        customer: user.stripeCustomerId,
-        status: "all",
-        limit: 10,
-      });
-      subscriptionId =
-        subscriptions.data.find((subscription) =>
-          isPremiumSubscriptionStatus(subscription.status)
-        )?.id || null;
-    }
+    const currentSubscription = await findRelevantPremiumSubscription({
+      customerId: user.stripeCustomerId,
+      subscriptionId: user.stripeSubscriptionId,
+    });
+    const currentSubscriptionState = currentSubscription
+      ? getPremiumSubscriptionState(currentSubscription)
+      : null;
+    const subscriptionId = currentSubscriptionState?.isPremium
+      ? currentSubscription!.id
+      : null;
 
     if (!subscriptionId) {
       return Response.json(
@@ -48,21 +50,13 @@ export async function POST() {
       cancel_at_period_end: true,
     });
 
-    await prisma.user.update({
-      where: { id: user.id },
-      data: {
-        stripeSubscriptionId: subscription.id,
-        subscriptionStatus: subscription.cancel_at_period_end
-          ? "canceling"
-          : subscription.status,
-        isPremium: isPremiumSubscriptionStatus(subscription.status),
-      },
-    });
+    await syncPremiumSubscription(subscription);
+    const state = getPremiumSubscriptionState(subscription);
 
     return Response.json({
       ok: true,
       cancelAtPeriodEnd: subscription.cancel_at_period_end,
-      currentPeriodEnd: subscription.items.data[0]?.current_period_end || null,
+      currentPeriodEnd: state.currentPeriodEnd,
     });
   } catch (error) {
     await captureAppError(error, {

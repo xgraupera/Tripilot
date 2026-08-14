@@ -2,29 +2,36 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import en from "@/i18n/en.json";
 import es from "@/i18n/es.json";
 import {
+  ANALYTICS_CONSENT_EVENT,
   getAnalyticsConsent,
   setAnalyticsConsent,
   type AnalyticsConsent,
 } from "@/lib/analytics";
+
+function subscribeAnalyticsConsent(callback: () => void) {
+  if (typeof window === "undefined") return () => {};
+
+  window.addEventListener(ANALYTICS_CONSENT_EVENT, callback);
+  return () => window.removeEventListener(ANALYTICS_CONSENT_EVENT, callback);
+}
 
 export default function AnalyticsConsentBanner() {
   const pathname = usePathname();
   const locale = pathname?.startsWith("/es") ? "es" : "en";
   const t = locale === "es" ? es : en;
   const copy = t.analyticsConsent;
-  const [consent, setConsent] = useState<AnalyticsConsent>(null);
-
-  useEffect(() => {
-    setConsent(getAnalyticsConsent());
-  }, []);
+  const consent = useSyncExternalStore<AnalyticsConsent>(
+    subscribeAnalyticsConsent,
+    getAnalyticsConsent,
+    () => null
+  );
 
   function choose(value: Exclude<AnalyticsConsent, null>) {
     setAnalyticsConsent(value);
-    setConsent(value);
   }
 
   if (consent !== null) return null;
@@ -43,14 +50,14 @@ export default function AnalyticsConsentBanner() {
           <button
             type="button"
             onClick={() => choose("rejected")}
-            className="min-h-10 rounded-full border border-zinc-300 px-4 text-sm font-semibold text-zinc-800 transition hover:border-black"
+            className="min-h-10 rounded-full border border-[#c9e6ed] px-4 text-sm font-semibold text-[#073447] transition hover:border-[#0e7490]"
           >
             {copy.reject}
           </button>
           <button
             type="button"
             onClick={() => choose("accepted")}
-            className="min-h-10 rounded-full bg-black px-4 text-sm font-semibold text-white transition hover:bg-zinc-800"
+            className="min-h-10 rounded-full bg-[#073447] px-4 text-sm font-semibold text-white transition hover:bg-[#0b5366]"
           >
             {copy.accept}
           </button>

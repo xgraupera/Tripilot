@@ -5,6 +5,7 @@ import NextAuth, { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import bcrypt from "bcrypt";
 import prisma from "@/lib/prisma";
+import { reconcileUserPremiumSubscription } from "@/lib/stripeFulfillment";
 
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 const SESSION_UPDATE_AGE_SECONDS = 60 * 60 * 24;
@@ -37,12 +38,19 @@ export const authOptions: NextAuthOptions = {
           throw new Error("Invalid password");
         }
 
+        const freshUser = await reconcileUserPremiumSubscription(user).catch(
+          (error) => {
+            console.error("Stripe subscription reconciliation failed:", error);
+            return user;
+          }
+        );
+
         return {
-          id: Number(user.id),
-          email: user.email,
-          name: user.name || "",
-          isPremium: user.isPremium,
-          subscriptionStatus: user.subscriptionStatus,
+          id: Number(freshUser.id),
+          email: freshUser.email,
+          name: freshUser.name || "",
+          isPremium: freshUser.isPremium,
+          subscriptionStatus: freshUser.subscriptionStatus,
         };
       },
     }),
@@ -77,10 +85,23 @@ export const authOptions: NextAuthOptions = {
         token.isPremium = user.isPremium;
         token.subscriptionStatus = user.subscriptionStatus;
       } else if (token.email) {
-        const freshUser = await prisma.user.findUnique({
+        const storedUser = await prisma.user.findUnique({
           where: { email: String(token.email) },
-          select: { id: true, isPremium: true, name: true, subscriptionStatus: true },
+          select: {
+            id: true,
+            isPremium: true,
+            name: true,
+            subscriptionStatus: true,
+            stripeCustomerId: true,
+            stripeSubscriptionId: true,
+          },
         });
+        const freshUser = storedUser
+          ? await reconcileUserPremiumSubscription(storedUser).catch((error) => {
+              console.error("Stripe subscription reconciliation failed:", error);
+              return storedUser;
+            })
+          : null;
 
         if (freshUser) {
           token.id = freshUser.id;

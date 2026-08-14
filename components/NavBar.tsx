@@ -97,7 +97,7 @@ export default function NavBar({ tripId }: NavBarProps) {
             className="flex min-w-0 items-center gap-3 rounded-2xl px-2 py-2 transition hover:bg-zinc-50"
           >
             <img
-              src="/icon_black.png"
+              src="/icon_blue.png"
               alt="Tripilot"
               className="h-8 w-8 shrink-0"
             />
@@ -127,7 +127,7 @@ export default function NavBar({ tripId }: NavBarProps) {
               <Link
                 href={`${withLocale(`/dashboard/trip/${tripId}/expenses`)}?addExpense=1`}
                 onClick={closeMenus}
-                className="hidden h-10 items-center justify-center gap-2 rounded-full bg-black px-4 text-sm font-semibold text-white transition hover:bg-zinc-800 lg:inline-flex"
+                className="hidden h-10 items-center justify-center gap-2 rounded-full bg-[#073447] px-4 text-sm font-semibold text-white transition hover:bg-[#0b5366] lg:inline-flex"
               >
                 <Plus className="h-4 w-4" />
                 {t.expensespage.addExpense}
@@ -150,7 +150,7 @@ export default function NavBar({ tripId }: NavBarProps) {
                     setProfileOpen((open) => !open);
                     setMoreOpen(false);
                   }}
-                  className="flex h-10 w-10 items-center justify-center rounded-full bg-black text-sm font-extrabold text-white transition hover:bg-zinc-800"
+                  className="flex h-10 w-10 items-center justify-center rounded-full bg-[#073447] text-sm font-extrabold text-white transition hover:bg-[#0b5366]"
                   aria-label={t.profile}
                 >
                   {initial}
@@ -205,7 +205,7 @@ export default function NavBar({ tripId }: NavBarProps) {
                 }}
                 className={`flex h-12 w-full flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-bold transition ${
                   moreOpen
-                    ? "bg-black text-white"
+                    ? "bg-[#073447] text-white"
                     : "text-zinc-500 hover:bg-zinc-100 hover:text-black"
                 }`}
               >
@@ -278,7 +278,7 @@ function NavPill({
       onClick={onClick}
       className={`inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold transition ${
         active
-          ? "bg-black text-white shadow-sm"
+          ? "bg-[#073447] text-white shadow-sm"
           : "text-zinc-600 hover:bg-white hover:text-black"
       }`}
     >
@@ -305,7 +305,7 @@ function MobileNavItem({
       onClick={onClick}
       className={`flex h-12 flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-bold transition ${
         active
-          ? "bg-black text-white"
+          ? "bg-[#073447] text-white"
           : "text-zinc-500 hover:bg-zinc-100 hover:text-black"
       }`}
     >
@@ -334,7 +334,7 @@ function MenuLink({
       onClick={onClick}
       className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold transition ${
         active
-          ? "bg-black text-white"
+          ? "bg-[#073447] text-white"
           : "text-zinc-700 hover:bg-zinc-100 hover:text-black"
       }`}
     >

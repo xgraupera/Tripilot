@@ -30,6 +30,10 @@ export async function generateMetadata({
       locale === "es"
         ? "Guías de coste de vida, presupuestos mensuales y comprobaciones de destino para planificar viajes con Tripilot."
         : "Cost of living guides, one-month travel budgets, and destination reality checks for planning trips with Tripilot.",
+    robots: {
+      index: true,
+      follow: true,
+    },
     alternates: {
       canonical: getGuidesIndexPath(locale),
       languages: {

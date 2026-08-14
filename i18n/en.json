@@ -155,7 +155,7 @@
         "budget": "Total budget",
         "flights": "Estimated flights",
         "accommodationPerNight": "Accommodation per room/night",
-        "transport": "Intercity transport (long trips)",
+        "transport": "Intercity transport",
         "activities": "Activities and tours",
         "insurance": "Insurance and documents if needed",
         "mealsPerDay": "Daily meals per traveler",
@@ -382,7 +382,7 @@
       },
       {
         "title": "3. Analytics and Measurement",
-        "text": "With your consent, we use Google Analytics and PostHog EU Cloud to understand how Tripilot is used. We may measure pages visited, simulator usage, signups, trip creation, expenses logged, device, browser, URL, referrer, and approximate country. If you log in, PostHog may associate events with your email to help us understand real product usage. We do not enable session recordings or capture the content of your text fields for analytics. PostHog EU Cloud hosts data in the European Union."
+        "text": "With your consent, we use Google Analytics and PostHog EU Cloud to understand how Tripilot is used. We may measure pages visited, scroll depth, sections viewed, CTA clicks, engagement time, simulator usage, signups, trip creation, expenses logged, device, browser, URL, referrer, and approximate country. If you log in, PostHog may associate events with your email to help us understand real product usage. We do not enable session recordings or capture the content of your text fields for analytics. PostHog EU Cloud hosts data in the European Union."
       },
       {
         "title": "4. Cookies and Similar Technologies",

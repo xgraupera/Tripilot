@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   ArrowRight,
   Calculator,
@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import FooterBar from "@/components/FooterBar";
 import { getSeoGuidePath } from "@/lib/seoGuideRoutes";
+import { getSeoGuideVisual } from "@/lib/seoGuideVisuals";
 
 type Locale = "en" | "es";
 
@@ -438,6 +439,7 @@ export default function SeoTravelGuidePage({
     return { subtotal, bufferValue, total, daily, risk };
   }, [buffer, copy.costs, labels, months, travelers, values]);
   const guideContext = getGuideContext(guide.slug);
+  const visual = getSeoGuideVisual(guide.slug);
   const scenarioBudgets = useMemo(() => {
     const travelerFactor = Math.max(1, travelers * 0.78);
     const leanBase = copy.costs.reduce((sum, item) => sum + item.low, 0);
@@ -494,7 +496,7 @@ export default function SeoTravelGuidePage({
   return (
     <>
       <main className="tripilot-landing min-h-screen bg-black text-black">
-        <header className="border-b border-black bg-black text-white">
+        <header className="bg-black text-white">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-6 py-5 md:px-10 lg:px-12">
             <Link href={homeHref} className="flex items-center gap-3 py-3">
               <Image src="/icon.png" alt="" width={34} height={34} priority />
@@ -515,6 +517,12 @@ export default function SeoTravelGuidePage({
                 className="rounded-full px-4 py-2 transition hover:bg-white/10 hover:text-white"
               >
                 {labels.contact}
+              </Link>
+              <Link
+                href={alternateHref}
+                className="rounded-full border border-white/15 px-4 py-2 transition hover:bg-white/10 hover:text-white"
+              >
+                {alternateLocale.toUpperCase()}
               </Link>
               <Link
                 href={loginHref}
@@ -541,13 +549,13 @@ export default function SeoTravelGuidePage({
           </div>
         </header>
 
-        <section className="bg-black px-5 pb-16 pt-8 text-white md:px-10">
-          <div className="mx-auto grid max-w-7xl gap-10 lg:grid-cols-[0.9fr_0.55fr] lg:items-end">
-            <div>
+        <section className="overflow-hidden bg-black px-5 pb-16 pt-8 text-white md:px-10">
+          <div className="mx-auto grid min-w-0 max-w-7xl gap-10 lg:grid-cols-[0.9fr_0.55fr] lg:items-start">
+            <div className="min-w-0 max-w-[21rem] sm:max-w-full">
               <p className="mb-4 text-sm font-semibold uppercase tracking-[0.22em] text-zinc-400">
                 {copy.eyebrow}
               </p>
-              <h1 className="max-w-4xl text-4xl font-extrabold leading-tight tracking-tight md:text-6xl">
+              <h1 className="max-w-full break-words text-4xl font-extrabold leading-tight tracking-tight md:text-6xl lg:max-w-4xl">
                 {copy.h1}
               </h1>
               <div className="mt-6 max-w-2xl space-y-4 text-lg leading-8 text-zinc-300">
@@ -556,30 +564,55 @@ export default function SeoTravelGuidePage({
               </div>
             </div>
 
-            <aside className="rounded-3xl border border-white/10 bg-white p-6 text-black shadow-sm">
-              <div className="mb-5 flex items-center gap-3">
-                <div className="grid h-11 w-11 place-items-center rounded-2xl bg-black text-white">
-                  <WalletCards className="h-5 w-5" />
+            <div className="grid min-w-0 max-w-[21rem] gap-4 sm:max-w-full">
+              <figure className="relative min-h-[260px] overflow-hidden rounded-3xl border border-white/10 bg-white/5 shadow-2xl">
+                <img
+                  src={visual.image}
+                  alt={visual.alt[locale]}
+                  loading="eager"
+                  className="h-full min-h-[260px] w-full object-cover"
+                  style={{ objectPosition: visual.objectPosition ?? "center" }}
+                />
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#062532]/90 via-[#062532]/60 to-transparent p-4 text-white">
+                  <figcaption className="text-sm font-bold">
+                    {visual.caption[locale]}
+                  </figcaption>
+                  <a
+                    href={visual.sourceUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-1 block text-xs text-white/75 underline-offset-4 hover:text-white hover:underline"
+                  >
+                    {visual.credit}
+                  </a>
                 </div>
-                <div>
-                  <p className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
-                    {labels.typicalBudget}
-                  </p>
-                  <p className="text-2xl font-extrabold">
-                    {currency.format(
-                      copy.costs.reduce((sum, item) => sum + item.low, 0)
-                    )}
-                    {" - "}
-                    {currency.format(
-                      copy.costs.reduce((sum, item) => sum + item.high, 0)
-                    )}
-                  </p>
+              </figure>
+
+              <aside className="rounded-3xl border border-white/10 bg-white p-6 text-black shadow-sm">
+                <div className="mb-5 flex items-center gap-3">
+                  <div className="grid h-11 w-11 place-items-center rounded-2xl bg-[#073447] text-white">
+                    <WalletCards className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
+                      {labels.typicalBudget}
+                    </p>
+                    <p className="text-2xl font-extrabold">
+                      {currency.format(
+                        copy.costs.reduce((sum, item) => sum + item.low, 0)
+                      )}
+                      {" - "}
+                      {currency.format(
+                        copy.costs.reduce((sum, item) => sum + item.high, 0)
+                      )}
+                    </p>
+                  </div>
                 </div>
-              </div>
-              <p className="text-sm leading-6 text-zinc-600">
-                {labels.startingPoint}
-              </p>
-            </aside>
+                <p className="text-sm leading-6 text-zinc-600">
+                  {labels.startingPoint}
+                </p>
+              </aside>
+            </div>
           </div>
         </section>
 
@@ -764,7 +797,7 @@ export default function SeoTravelGuidePage({
               </p>
               <Link
                 href="#budget-simulator"
-                className="mt-5 inline-flex h-11 items-center justify-center gap-2 rounded-full bg-black px-5 text-sm font-semibold text-white transition hover:bg-zinc-800"
+                className="mt-5 inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#073447] px-5 text-sm font-semibold text-white transition hover:bg-[#0b5366]"
               >
                 {labels.ctaSimulator}
                 <ArrowRight className="h-4 w-4" />
@@ -806,7 +839,7 @@ export default function SeoTravelGuidePage({
               </p>
             </article>
 
-            <article className="rounded-3xl bg-black p-7 text-white">
+            <article className="rounded-3xl bg-[#073447] p-7 text-white">
               <Plane className="mb-5 h-6 w-6" />
               <h2 className="text-2xl font-extrabold">{copy.ctaTitle}</h2>
               <p className="mt-4 text-base leading-8 text-zinc-300">
@@ -892,10 +925,7 @@ function NumberInput({
   const minValue = min ?? 0;
   const [draft, setDraft] = useState(String(value));
   const [focused, setFocused] = useState(false);
-
-  useEffect(() => {
-    if (!focused) setDraft(String(value));
-  }, [focused, value]);
+  const displayedValue = focused ? draft : String(value);
 
   function normalize(raw: string) {
     const parsed = raw === "" ? minValue : Number(raw);
@@ -913,10 +943,10 @@ function NumberInput({
         inputMode="numeric"
         min={min}
         max={max}
-        value={draft}
+        value={displayedValue}
         onFocus={() => {
           setFocused(true);
-          if (Number(value) === 0) setDraft("");
+          setDraft(Number(value) === 0 ? "" : String(value));
         }}
         onBlur={(event) => {
           setFocused(false);

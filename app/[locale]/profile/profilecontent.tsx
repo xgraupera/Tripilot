@@ -33,7 +33,7 @@ export default function ProfileContent() {
   const [password2, setPassword2] = useState("");
   const [saving, setSaving] = useState(false);
   const [canceling, setCanceling] = useState(false);
-  const confirmedStripeReturn = useRef(false);
+  const handledStripeReturn = useRef(false);
 
   useEffect(() => {
     if (session?.user?.name) setName(session.user.name);
@@ -47,12 +47,12 @@ export default function ProfileContent() {
       !session?.user?.id ||
       subscriptionStatus !== "success" ||
       !sessionId ||
-      confirmedStripeReturn.current
+      handledStripeReturn.current
     ) {
       return;
     }
 
-    confirmedStripeReturn.current = true;
+    handledStripeReturn.current = true;
 
     async function confirmSubscription() {
       try {
@@ -75,9 +75,35 @@ export default function ProfileContent() {
     confirmSubscription();
   }, [copy.premiumActivated, copy.subscriptionFailed, locale, router, searchParams, session]);
 
+  useEffect(() => {
+    const subscriptionStatus = searchParams.get("subscription");
+
+    if (
+      subscriptionStatus !== "cancel_requested" ||
+      handledStripeReturn.current
+    ) {
+      return;
+    }
+
+    handledStripeReturn.current = true;
+    showToast({
+      title: copy.cancelPremiumSuccess,
+      description: copy.cancelPremiumDisabledHint,
+      variant: "success",
+    });
+    router.replace(`/${locale}/profile`, { scroll: false });
+    router.refresh();
+  }, [
+    copy.cancelPremiumDisabledHint,
+    copy.cancelPremiumSuccess,
+    locale,
+    router,
+    searchParams,
+  ]);
+
   const userLabel = session?.user?.name || session?.user?.email || copy.profile;
   const initial = userLabel.charAt(0).toUpperCase();
-  const isPremium = Boolean((session?.user as any)?.isPremium);
+  const isPremium = Boolean(session?.user?.isPremium);
   const subscriptionStatus = session?.user?.subscriptionStatus || null;
   const isSubscriptionCanceling = subscriptionStatus === "canceling";
   const isSubscriptionCanceled = subscriptionStatus === "canceled";
@@ -186,7 +212,23 @@ export default function ProfileContent() {
         return;
       }
 
-      showToast({ title: copy.cancelPremiumSuccess, variant: "success" });
+      const data = await res.json().catch(() => ({}));
+      const periodEnd = Number(data.currentPeriodEnd);
+      const periodDescription =
+        Number.isFinite(periodEnd) && periodEnd > 0
+          ? new Date(periodEnd * 1000).toLocaleDateString(
+              locale === "es" ? "es-ES" : "en-US",
+              { dateStyle: "medium" }
+            )
+          : null;
+
+      showToast({
+        title: copy.cancelPremiumSuccess,
+        description: periodDescription
+          ? `${copy.cancelPremiumDisabledHint} (${periodDescription})`
+          : copy.cancelPremiumDisabledHint,
+        variant: "success",
+      });
       router.refresh();
     } catch {
       showToast({ title: copy.cancelPremiumFailed, variant: "error" });
@@ -199,7 +241,7 @@ export default function ProfileContent() {
     return (
       <>
         <NavBar />
-        <main className="min-h-screen bg-zinc-50 px-6 pt-28 text-center text-black md:px-10">
+        <main className="min-h-screen bg-white px-6 pt-28 text-center text-black md:px-10">
           <p className="mx-auto max-w-md rounded-2xl border border-zinc-200 bg-white p-6 text-zinc-600 shadow-sm">
             {copy.loading}
           </p>
@@ -212,12 +254,12 @@ export default function ProfileContent() {
     return (
       <>
         <NavBar />
-        <main className="min-h-screen bg-zinc-50 px-6 pt-28 text-center text-black md:px-10">
+        <main className="min-h-screen bg-white px-6 pt-28 text-center text-black md:px-10">
           <section className="mx-auto max-w-md rounded-3xl border border-zinc-200 bg-white p-8 shadow-sm">
             <h1 className="text-2xl font-extrabold">{copy.needLogin}</h1>
             <button
               onClick={() => router.push(`/${locale}/login`)}
-              className="mt-6 h-11 rounded-full bg-black px-5 text-sm font-semibold text-white transition hover:bg-zinc-800"
+              className="mt-6 h-11 rounded-full bg-[#073447] px-5 text-sm font-semibold text-white transition hover:bg-[#0b5366]"
             >
               {copy.goLogin}
             </button>
@@ -230,11 +272,11 @@ export default function ProfileContent() {
   return (
     <>
       <NavBar />
-      <main className="min-h-screen bg-zinc-50 px-6 pt-28 pb-16 text-black md:px-10">
+      <main className="min-h-screen bg-white px-6 pt-28 pb-16 text-black md:px-10">
         <section className="mx-auto max-w-7xl space-y-8">
           <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
             <div>
-              <p className="mb-2 text-sm font-semibold uppercase tracking-[0.22em] text-zinc-500">
+              <p className="mb-2 text-sm font-semibold uppercase tracking-[0.22em] text-[#0e7490]">
                 Tripilot
               </p>
               <h1 className="text-4xl font-extrabold tracking-tight">
@@ -246,7 +288,7 @@ export default function ProfileContent() {
             </div>
             <button
               onClick={() => router.push(`/${locale}/dashboard`)}
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-zinc-300 bg-white px-5 text-sm font-semibold text-black transition hover:border-black"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-[#c9e6ed] bg-white px-5 text-sm font-semibold text-[#073447] transition hover:border-[#0e7490]"
             >
               <ArrowLeft className="h-4 w-4" />
               {copy.backDashboard}
@@ -254,9 +296,9 @@ export default function ProfileContent() {
           </div>
 
           <div className="grid items-start gap-6 lg:grid-cols-[0.75fr_1.25fr]">
-            <aside className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
+            <aside className="rounded-3xl border border-[#d8edf3] bg-white p-6 shadow-sm">
               <div className="flex items-center gap-4">
-                <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-black text-2xl font-extrabold text-white">
+                <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#073447] text-2xl font-extrabold text-white">
                   {initial}
                 </div>
                 <div className="min-w-0">
@@ -284,7 +326,7 @@ export default function ProfileContent() {
 
               <button
                 onClick={() => signOut({ callbackUrl: `/${locale}` })}
-                className="mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border border-zinc-300 bg-white px-5 text-sm font-semibold text-black transition hover:border-black"
+                className="mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border border-[#c9e6ed] bg-white px-5 text-sm font-semibold text-[#073447] transition hover:border-[#0e7490]"
               >
                 <LogOut className="h-4 w-4" />
                 {copy.logout}
@@ -292,9 +334,9 @@ export default function ProfileContent() {
             </aside>
 
             <div className="space-y-6">
-              <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
+              <section className="rounded-3xl border border-[#d8edf3] bg-white p-6 shadow-sm">
                 <div className="mb-6 flex items-center gap-3">
-                  <div className="grid h-10 w-10 place-items-center rounded-full bg-zinc-100">
+                  <div className="grid h-10 w-10 place-items-center rounded-full bg-[#e6f7fb] text-[#073447]">
                     <User className="h-5 w-5" />
                   </div>
                   <div>
@@ -338,16 +380,16 @@ export default function ProfileContent() {
                 <button
                   onClick={saveProfile}
                   disabled={!changesMade || saving}
-                  className="mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-black px-5 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#073447] px-5 text-sm font-semibold text-white transition hover:bg-[#0b5366] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Save className="h-4 w-4" />
                   {saving ? copy.saving : copy.saveChanges}
                 </button>
               </section>
 
-              <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
+              <section className="rounded-3xl border border-[#d8edf3] bg-white p-6 shadow-sm">
                 <div className="mb-6 flex items-center gap-3">
-                  <div className="grid h-10 w-10 place-items-center rounded-full bg-zinc-100">
+                  <div className="grid h-10 w-10 place-items-center rounded-full bg-[#e6f7fb] text-[#073447]">
                     <Crown className="h-5 w-5" />
                   </div>
                   <div>
@@ -360,7 +402,7 @@ export default function ProfileContent() {
                   </div>
                 </div>
 
-                <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-4">
+                <div className="rounded-2xl border border-[#c9e6ed] bg-[#f1fbfd] p-4">
                   <p className="text-sm font-semibold text-zinc-500">
                     {copy.currentPlan}
                   </p>
@@ -382,7 +424,7 @@ export default function ProfileContent() {
                   {!isPremium && (
                     <button
                       onClick={goPremium}
-                      className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-black px-5 text-sm font-semibold text-white transition hover:bg-zinc-800"
+                      className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#073447] px-5 text-sm font-semibold text-white transition hover:bg-[#0b5366]"
                     >
                       <Crown className="h-4 w-4" />
                       {copy.upgrade}
@@ -393,7 +435,7 @@ export default function ProfileContent() {
                     <div className="grid gap-3">
                       <button
                         onClick={openBillingPortal}
-                        className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-black px-5 text-sm font-semibold text-white transition hover:bg-zinc-800"
+                        className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#073447] px-5 text-sm font-semibold text-white transition hover:bg-[#0b5366]"
                       >
                         <CreditCard className="h-4 w-4" />
                         {copy.manageSubscription}
@@ -401,7 +443,7 @@ export default function ProfileContent() {
                       <button
                         onClick={cancelPremium}
                         disabled={canceling || isSubscriptionCanceling || isSubscriptionCanceled}
-                        className="inline-flex h-11 w-full items-center justify-center rounded-full border border-zinc-300 bg-white px-5 text-sm font-semibold text-black transition hover:border-black disabled:opacity-60"
+                        className="inline-flex h-11 w-full items-center justify-center rounded-full border border-[#c9e6ed] bg-white px-5 text-sm font-semibold text-[#073447] transition hover:border-[#0e7490] disabled:opacity-60"
                       >
                         {canceling
                           ? copy.cancelingPremium
@@ -456,7 +498,7 @@ function Field({
         disabled={disabled}
         placeholder={placeholder}
         onChange={(event) => onChange?.(event.target.value)}
-        className="h-11 w-full rounded-xl border border-zinc-300 bg-zinc-50 px-3 outline-none transition focus:border-black focus:bg-white disabled:cursor-not-allowed disabled:border-zinc-200 disabled:bg-zinc-100 disabled:text-zinc-500"
+        className="h-11 w-full rounded-xl border border-zinc-300 bg-zinc-50 px-3 outline-none transition focus:border-[#0e7490] focus:bg-white disabled:cursor-not-allowed disabled:border-zinc-200 disabled:bg-zinc-100 disabled:text-zinc-500"
       />
     </label>
   );
@@ -472,15 +514,15 @@ function StatusRow({
   value: string;
 }) {
   return (
-    <div className="grid grid-cols-[36px_1fr] gap-3 rounded-2xl border border-zinc-200 bg-zinc-50 p-3">
-      <div className="grid h-9 w-9 place-items-center rounded-full bg-white">
+    <div className="grid grid-cols-[36px_1fr] gap-3 rounded-2xl border border-[#d8edf3] bg-[#f8fdff] p-3">
+      <div className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#073447]">
         <Icon className="h-4 w-4" />
       </div>
       <div className="min-w-0">
         <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
           {label}
         </p>
-        <p className="truncate text-sm font-bold text-black">{value}</p>
+        <p className="truncate text-sm font-bold text-[#073447]">{value}</p>
       </div>
     </div>
   );
