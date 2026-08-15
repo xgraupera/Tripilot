@@ -2,6 +2,16 @@ import Stripe from "stripe";
 import prisma from "@/lib/prisma";
 
 const PREMIUM_STATUSES = new Set(["active", "trialing"]);
+const STRIPE_API_VERSION = "2026-07-29.dahlia";
+
+const STRIPE_PRICE_ENV_KEYS = {
+  trip: ["STRIPE_PRICE_TRIP"],
+  premium_monthly: [
+    "STRIPE_PRICE_PREMIUM_MONTHLY",
+    "STRIPE_PRICE_PREMIUM",
+    "STRIPE_PREMIUM_PRICE_ID",
+  ],
+} as const;
 
 let stripeClient: Stripe | null = null;
 
@@ -12,22 +22,37 @@ export function getStripe() {
   }
 
   if (!stripeClient) {
-    stripeClient = new Stripe(secretKey);
+    stripeClient = new Stripe(secretKey, { apiVersion: STRIPE_API_VERSION });
   }
 
   return stripeClient;
 }
 
-export function getStripePriceId(kind: "trip" | "premium_monthly") {
-  const envKey =
-    kind === "trip" ? "STRIPE_PRICE_TRIP" : "STRIPE_PRICE_PREMIUM_MONTHLY";
-  const value = process.env[envKey];
+function isPlaceholderValue(value: string) {
+  const normalized = value.trim();
+  return (
+    normalized.length === 0 ||
+    /^(price_)?x{3,}$/i.test(normalized) ||
+    /^(todo|replace|your_|changeme)/i.test(normalized)
+  );
+}
 
-  if (!value || value.includes("xxxx")) {
-    throw new Error(`${envKey} is not configured`);
+export function getStripePriceId(kind: "trip" | "premium_monthly") {
+  const envKeys = STRIPE_PRICE_ENV_KEYS[kind];
+  const primaryEnvKey = envKeys[0];
+  const configured = envKeys
+    .map((key) => ({ key, value: process.env[key]?.trim() || "" }))
+    .find(({ value }) => value && !isPlaceholderValue(value));
+
+  if (!configured) {
+    throw new Error(`${primaryEnvKey} is not configured`);
   }
 
-  return value;
+  if (!configured.value.startsWith("price_")) {
+    throw new Error(`${configured.key} must be a Stripe Price ID starting with price_`);
+  }
+
+  return configured.value;
 }
 
 export function isPremiumSubscriptionStatus(status?: string | null) {

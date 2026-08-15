@@ -10,6 +10,12 @@ import {
   getStripePriceId,
 } from "@/lib/stripeServer";
 
+function checkoutReturnPath(returnTo: unknown, tripId: number) {
+  return returnTo === "budget"
+    ? `/dashboard/trip/${tripId}/budget`
+    : `/dashboard/trip/${tripId}/main`;
+}
+
 export async function POST(req: Request) {
   const locale = getLocaleFromRequest(req);
   let tripId: number | null = null;
@@ -36,10 +42,14 @@ export async function POST(req: Request) {
       return Response.json({ error: "User not found" }, { status: 404 });
     }
 
-    const mainUrl = localizedUrl(req, locale, `/dashboard/trip/${tripId}/main`);
+    const returnUrl = localizedUrl(
+      req,
+      locale,
+      checkoutReturnPath(body.returnTo, tripId)
+    );
 
     if (user.isPremium || trip.hasPaidForecast) {
-      return Response.json({ url: `${mainUrl}?paid=1` });
+      return Response.json({ url: `${returnUrl}?paid=1` });
     }
 
     const stripe = getStripe();
@@ -53,8 +63,8 @@ export async function POST(req: Request) {
           quantity: 1,
         },
       ],
-      success_url: `${mainUrl}?paid=1&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: mainUrl,
+      success_url: `${returnUrl}?paid=1&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: returnUrl,
       client_reference_id: String(user.id),
       metadata: {
         type: "trip_forecast",

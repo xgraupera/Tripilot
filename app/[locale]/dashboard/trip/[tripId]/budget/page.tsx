@@ -1,9 +1,9 @@
 "use client";
 
 import { SessionProvider } from "next-auth/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import NavBar from "@/components/NavBar";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { AlertTriangle, Bot, Plus, ReceiptText, Send, WalletCards, X } from "lucide-react";
 import {
   Dialog,
@@ -34,6 +34,7 @@ interface BudgetItem {
 
 export default function BudgetPage() {
   const params = useParams();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const tripIdParam = params?.tripId;
   const tripId = Array.isArray(tripIdParam) ? tripIdParam[0] : tripIdParam;
@@ -58,6 +59,8 @@ export default function BudgetPage() {
     answer: string;
     actions: string[];
   } | null>(null);
+  const [forecastAccessRefreshKey, setForecastAccessRefreshKey] = useState(0);
+  const confirmedStripeReturn = useRef(false);
 
   const localeParam = params?.locale;
   const locale = Array.isArray(localeParam) ? localeParam[0] : localeParam || "en";
@@ -92,6 +95,54 @@ const t = locale === "es" ? es : en;
       setAiQuestion(t.budgetpage.aiDefaultQuestion);
     }
   }, [shouldFocusAi, t.budgetpage.aiDefaultQuestion]);
+
+  useEffect(() => {
+    const sessionId = searchParams.get("session_id");
+    const paid = searchParams.get("paid");
+
+    if (
+      !tripIdNum ||
+      paid !== "1" ||
+      !sessionId ||
+      confirmedStripeReturn.current
+    ) {
+      return;
+    }
+
+    confirmedStripeReturn.current = true;
+
+    async function confirmTripPayment() {
+      try {
+        const res = await fetch("/api/pay/trip/confirm", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tripId: tripIdNum, sessionId }),
+        });
+
+        showToast({
+          title: res.ok
+            ? locale === "es"
+              ? "Forecast desbloqueado"
+              : "Forecast unlocked"
+            : locale === "es"
+              ? "No se pudo confirmar el pago"
+              : "Could not confirm payment",
+          variant: res.ok ? "success" : "error",
+        });
+
+        if (res.ok) {
+          setForecastAccessRefreshKey((current) => current + 1);
+        }
+      } finally {
+        router.replace(`/${locale}/dashboard/trip/${tripIdNum}/budget`, {
+          scroll: false,
+        });
+        router.refresh();
+      }
+    }
+
+    confirmTripPayment();
+  }, [locale, router, searchParams, tripIdNum]);
 
   const hasBudgetCategories = budget.length > 0;
   const totalBudget = budget.reduce((sum, c) => sum + (Number(c.budget) || 0), 0);
@@ -359,6 +410,7 @@ const handleDeleteCategory = async (index: number, spent: number, category: stri
   locale={locale === "es" ? "es" : "en"}
   labels={t.budgetpage.forecastCard}
   eyebrow={tripName || t.hero.headline}
+  accessRefreshKey={forecastAccessRefreshKey}
 />
 
         <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">

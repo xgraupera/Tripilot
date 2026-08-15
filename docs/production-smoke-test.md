@@ -9,6 +9,9 @@ Run this checklist before every deploy and after changing auth, budget, AI, or S
 - Stripe prices are configured:
   - `STRIPE_PRICE_TRIP`
   - `STRIPE_PRICE_PREMIUM_MONTHLY`
+- Run `npm run check:stripe` and confirm:
+  - `STRIPE_PRICE_TRIP` is a one-time active Price.
+  - `STRIPE_PRICE_PREMIUM_MONTHLY` is an active monthly recurring Price.
 - Optional production hardening:
   - `UPSTASH_REDIS_REST_URL`
   - `UPSTASH_REDIS_REST_TOKEN`

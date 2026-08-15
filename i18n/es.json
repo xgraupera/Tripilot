@@ -636,6 +636,11 @@
       "lockedTitle": "Alertas de presupuesto bloqueadas",
       "unlockTrip": "Desbloquear alertas por 0,99 EUR",
       "goPremium": "Pasar a Premium",
+      "unlocking": "Abriendo pago...",
+      "startingPremium": "Abriendo Premium...",
+      "unlockFailed": "No se pudo abrir el pago del viaje",
+      "premiumFailed": "No se pudo iniciar Premium",
+      "noCheckoutUrl": "No se recibio URL de pago",
       "alertsTitle": "Alertas de presupuesto",
       "noAlertsTitle": "Sin alertas críticas",
       "noAlertsDescription": "Las reservas, los costes fijos y el ritmo de gasto diario entran dentro del presupuesto actual."

@@ -27,4 +27,21 @@ STRIPE_PRICE_PREMIUM_MONTHLY=price_...
 NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_live_...
 ```
 
+`STRIPE_PRICE_PREMIUM_MONTHLY` must be the recurring monthly Stripe Price ID,
+not the Product ID. If this variable is missing in Vercel, the profile upgrade
+button fails before Checkout is created.
+
+Before deploying, validate the local or pulled environment with:
+
+```bash
+npm run check:stripe
+```
+
+For Vercel production, add or replace the missing value, then redeploy:
+
+```bash
+vercel env add STRIPE_PRICE_PREMIUM_MONTHLY production
+vercel --prod
+```
+
 After changing `STRIPE_WEBHOOK_SECRET` in Vercel, redeploy the app so the webhook route uses the new secret.

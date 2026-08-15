@@ -14,6 +14,7 @@ import type {
   ForecastAlert,
 } from "@/lib/forecast/budgetForecast";
 import { getCategoryLabel } from "@/lib/tripCategories";
+import { showToast } from "@/components/ui/feedback";
 import en from "@/i18n/en.json";
 import es from "@/i18n/es.json";
 
@@ -29,6 +30,11 @@ type ForecastLabels = {
   lockedTitle: string;
   unlockTrip: string;
   goPremium: string;
+  unlocking: string;
+  startingPremium: string;
+  unlockFailed: string;
+  premiumFailed: string;
+  noCheckoutUrl: string;
   alertsTitle: string;
   noAlertsTitle: string;
   noAlertsDescription: string;
@@ -41,6 +47,7 @@ interface Props {
   locale?: "en" | "es";
   labels?: Partial<ForecastLabels>;
   eyebrow?: string;
+  accessRefreshKey?: number;
 }
 
 const fallbackLabels: ForecastLabels = {
@@ -56,6 +63,11 @@ const fallbackLabels: ForecastLabels = {
   lockedTitle: "Budget alerts are locked",
   unlockTrip: "Unlock alerts for this trip",
   goPremium: "Go Premium",
+  unlocking: "Opening payment...",
+  startingPremium: "Opening Premium...",
+  unlockFailed: "Could not start trip payment",
+  premiumFailed: "Could not start Premium",
+  noCheckoutUrl: "No checkout URL returned",
   alertsTitle: "Active alerts",
   noAlertsTitle: "No critical alerts",
   noAlertsDescription:
@@ -147,12 +159,15 @@ export default function BudgetForecastCard({
   locale = "en",
   labels,
   eyebrow,
+  accessRefreshKey = 0,
 }: Props) {
   const copy = { ...fallbackLabels, ...labels };
   const [access, setAccess] = useState<{
     premium: boolean;
     tripPaid: boolean;
   } | null>(null);
+  const [unlockingTrip, setUnlockingTrip] = useState(false);
+  const [startingPremium, setStartingPremium] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -169,24 +184,60 @@ export default function BudgetForecastCard({
     return () => {
       isMounted = false;
     };
-  }, [tripId]);
+  }, [tripId, accessRefreshKey]);
 
   if (!forecast) return null;
 
   const unlockTrip = async () => {
-    const response = await fetch("/api/pay/trip", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tripId }),
-    });
-    const { url } = await response.json();
-    if (url) window.location.href = url;
+    if (unlockingTrip) return;
+
+    setUnlockingTrip(true);
+    try {
+      const response = await fetch("/api/pay/trip", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tripId, returnTo: "budget" }),
+      });
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.error || copy.unlockFailed);
+      }
+
+      if (!data.url) {
+        throw new Error(copy.noCheckoutUrl);
+      }
+
+      window.location.href = data.url;
+    } catch (error) {
+      console.error(error);
+      showToast({ title: copy.unlockFailed, variant: "error" });
+      setUnlockingTrip(false);
+    }
   };
 
   const goPremium = async () => {
-    const response = await fetch("/api/pay/subscription", { method: "POST" });
-    const { url } = await response.json();
-    if (url) window.location.href = url;
+    if (startingPremium) return;
+
+    setStartingPremium(true);
+    try {
+      const response = await fetch("/api/pay/subscription", { method: "POST" });
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.error || copy.premiumFailed);
+      }
+
+      if (!data.url) {
+        throw new Error(copy.noCheckoutUrl);
+      }
+
+      window.location.href = data.url;
+    } catch (error) {
+      console.error(error);
+      showToast({ title: copy.premiumFailed, variant: "error" });
+      setStartingPremium(false);
+    }
   };
 
   const budgetTotal = totalBudget || forecast.totalBudget;
@@ -305,15 +356,17 @@ export default function BudgetForecastCard({
               <div className="mt-4 flex flex-col gap-3 sm:flex-row lg:flex-col xl:flex-row">
                 <button
                   onClick={unlockTrip}
-                  className="h-11 flex-1 rounded-full bg-black px-5 text-sm font-semibold text-white transition hover:bg-zinc-800"
+                  disabled={unlockingTrip || startingPremium}
+                  className="h-11 flex-1 rounded-full bg-black px-5 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {copy.unlockTrip}
+                  {unlockingTrip ? copy.unlocking : copy.unlockTrip}
                 </button>
                 <button
                   onClick={goPremium}
-                  className="h-11 flex-1 rounded-full border border-zinc-300 bg-white px-5 text-sm font-semibold text-black transition hover:border-black"
+                  disabled={unlockingTrip || startingPremium}
+                  className="h-11 flex-1 rounded-full border border-zinc-300 bg-white px-5 text-sm font-semibold text-black transition hover:border-black disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {copy.goPremium}
+                  {startingPremium ? copy.startingPremium : copy.goPremium}
                 </button>
               </div>
             </div>

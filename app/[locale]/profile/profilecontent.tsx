@@ -407,13 +407,11 @@ export default function ProfileContent() {
                     {copy.currentPlan}
                   </p>
                   <p className="mt-1 text-2xl font-extrabold">
-                    {isSubscriptionCanceling
+                    {isPremium && isSubscriptionCanceling
                       ? copy.premiumCancelRequested
-                      : isSubscriptionCanceled
-                        ? copy.premiumCanceled
-                        : isPremium
-                          ? copy.premiumActive
-                          : copy.standardPlan}
+                      : isPremium
+                        ? copy.premiumActive
+                        : copy.standardPlan}
                   </p>
                   <p className="mt-2 text-sm font-semibold text-zinc-500">
                     {isPremium ? copy.premiumPrice : copy.standardPrice}

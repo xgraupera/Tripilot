@@ -636,6 +636,11 @@
       "lockedTitle": "Budget alerts are locked",
       "unlockTrip": "Unlock alerts for 0.99 EUR",
       "goPremium": "Go Premium",
+      "unlocking": "Opening payment...",
+      "startingPremium": "Opening Premium...",
+      "unlockFailed": "Could not start trip payment",
+      "premiumFailed": "Could not start Premium",
+      "noCheckoutUrl": "No checkout URL returned",
       "alertsTitle": "Budget alerts",
       "noAlertsTitle": "No critical alerts",
       "noAlertsDescription": "Reservations, fixed costs, and daily spending pace fit inside the current budget."

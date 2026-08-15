@@ -244,13 +244,6 @@ export async function reconcileUserPremiumSubscription<T extends PremiumUser>(
   user: T
 ): Promise<T> {
   if (!user.stripeCustomerId && !user.stripeSubscriptionId) return user;
-  if (
-    !user.isPremium &&
-    user.subscriptionStatus === "canceled" &&
-    !user.stripeSubscriptionId
-  ) {
-    return user;
-  }
 
   const subscription = await findRelevantPremiumSubscription({
     customerId: user.stripeCustomerId,
@@ -258,19 +251,11 @@ export async function reconcileUserPremiumSubscription<T extends PremiumUser>(
   });
 
   if (!subscription) {
-    if (
-      !user.isPremium &&
-      user.subscriptionStatus === "canceled" &&
-      !user.stripeSubscriptionId
-    ) {
-      return user;
-    }
-
     const updated = await prisma.user.update({
       where: { id: user.id },
       data: {
         stripeSubscriptionId: null,
-        subscriptionStatus: "canceled",
+        subscriptionStatus: null,
         isPremium: false,
       },
     });
