@@ -4,5 +4,6 @@
       "path": "/api/reminders/send",
       "schedule": "0 0 * * *"
     }
-  ]
+  ],
+  "buildCommand": "npm run build:vercel"
 }

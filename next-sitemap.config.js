@@ -83,6 +83,8 @@ const seoGuidePaths = Object.values(localizedSeoGuideSlugs).flatMap((slugs) => [
 const publicPaths = [...new Set([...publicStaticPaths, ...seoGuidePaths])];
 
 const privatePaths = [
+  "/en/finanzas*",
+  "/es/finanzas*",
   "/api/*",
   "/en/dashboard*",
   "/es/dashboard*",

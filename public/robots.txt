@@ -1,6 +1,8 @@
 # *
 User-agent: *
 Allow: /
+Disallow: /en/finanzas
+Disallow: /es/finanzas
 Disallow: /api/
 Disallow: /en/dashboard
 Disallow: /es/dashboard

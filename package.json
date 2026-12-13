@@ -1,6 +1,6 @@
 {
   "name": "wanderwise",
-  "version": "0.1.0",
+  "version": "2.2.1",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -8,8 +8,10 @@
     "postbuild": "next-sitemap",
     "start": "next start",
     "lint": "eslint .",
+    "test:finances": "node --test scripts/test-finances.cjs",
     "check:stripe": "node scripts/check-stripe-config.js",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "build:vercel": "prisma generate && prisma migrate deploy && npm run build"
   },
   "dependencies": {
     "@prisma/client": "^6.19.2",
@@ -21,6 +23,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",
+    "exceljs": "^4.4.0",
     "framer-motion": "^12.23.24",
     "jsonwebtoken": "^9.0.2",
     "lucide-react": "^0.552.0",

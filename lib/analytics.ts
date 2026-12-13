@@ -89,6 +89,7 @@ export function getAnalyticsConsent(): AnalyticsConsent {
 }
 
 export function hasAnalyticsConsent() {
+  if (typeof window !== "undefined" && /^\/(es|en)\/finanzas(?:\/|$)/.test(window.location.pathname)) return false;
   return getAnalyticsConsent() === "accepted";
 }
 

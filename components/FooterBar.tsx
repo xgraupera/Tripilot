@@ -242,7 +242,7 @@ export default function FooterBar({ localeOverride }: FooterBarProps = {}) {
       </div>
 
       <div className="mt-8 border-t border-gray-800 pt-4 text-center text-sm text-zinc-500">
-        <p>{t.version} 2.2</p>
+        <p>{t.version} 2.2.1</p>
         &copy; {new Date().getFullYear()} Tripilot Ltd
       </div>
     </footer>
